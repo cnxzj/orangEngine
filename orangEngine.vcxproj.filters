@@ -1,0 +1,189 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Core">
+      <UniqueIdentifier>{71dda783-890b-41d2-afb1-005d39ac505e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Render">
+      <UniqueIdentifier>{25ffeab6-0dce-4a3b-b608-21065e1f69d2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="App">
+      <UniqueIdentifier>{816d7131-0a8f-45ff-b297-8d2ea740795d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Render\Pass">
+      <UniqueIdentifier>{5c6caaeb-0b66-494c-862c-5320dfd9828e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Render\Resources">
+      <UniqueIdentifier>{a5232bfc-65ef-419b-a113-5ea0ad61d3e7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Render\Backend">
+      <UniqueIdentifier>{9a2e80ec-640d-4ae8-ba57-bbfa2a36e9b0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="外部资源文件">
+      <UniqueIdentifier>{392efc64-61cf-44f7-9290-bfc9d2a18a79}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="外部资源文件\shaders">
+      <UniqueIdentifier>{93345410-7e2a-45d6-abc5-b256b0fabb5c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scene">
+      <UniqueIdentifier>{8613c599-4ceb-4fd0-b474-5616d0b34f73}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Loder">
+      <UniqueIdentifier>{44bc8c2e-1b11-4d03-bd7d-266f489d257a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="外部资源文件\shaders\depth">
+      <UniqueIdentifier>{a53a49b7-f99d-4326-a07f-b557224a8501}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="外部资源文件\shaders\gBuffer">
+      <UniqueIdentifier>{72556d8e-cd18-4966-b3a5-4b2f4749f892}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="外部资源文件\shaders\light">
+      <UniqueIdentifier>{34244ee5-6bc5-412b-9d1b-96c0704cfd37}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="application.cpp">
+      <Filter>App</Filter>
+    </ClCompile>
+    <ClCompile Include="sdlSystem.cpp">
+      <Filter>App</Filter>
+    </ClCompile>
+    <ClCompile Include="vkRender.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+    <ClCompile Include="vkBuffer.cpp">
+      <Filter>Render\Resources</Filter>
+    </ClCompile>
+    <ClCompile Include="vkBackend.cpp">
+      <Filter>Render\Backend</Filter>
+    </ClCompile>
+    <ClCompile Include="vkCommand.cpp">
+      <Filter>Render\Backend</Filter>
+    </ClCompile>
+    <ClCompile Include="vkImage.cpp">
+      <Filter>Render\Resources</Filter>
+    </ClCompile>
+    <ClCompile Include="vkShader.cpp">
+      <Filter>Render\Resources</Filter>
+    </ClCompile>
+    <ClCompile Include="vkSampler.cpp">
+      <Filter>Render\Resources</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="LoaderGltf.cpp">
+      <Filter>Loder</Filter>
+    </ClCompile>
+    <ClCompile Include="cgltfPch.cpp">
+      <Filter>Loder</Filter>
+    </ClCompile>
+    <ClCompile Include="DepthPass.cpp">
+      <Filter>Render\Pass</Filter>
+    </ClCompile>
+    <ClCompile Include="GeometryManager.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+    <ClCompile Include="GBufferPass.cpp">
+      <Filter>Render\Pass</Filter>
+    </ClCompile>
+    <ClCompile Include="LightPass.cpp">
+      <Filter>Render\Pass</Filter>
+    </ClCompile>
+    <ClCompile Include="RayTracingPass.cpp">
+      <Filter>Render\Pass</Filter>
+    </ClCompile>
+    <ClCompile Include="RayTracingManager.cpp">
+      <Filter>Render</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="application.hpp">
+      <Filter>App</Filter>
+    </ClInclude>
+    <ClInclude Include="sdlSystem.hpp">
+      <Filter>App</Filter>
+    </ClInclude>
+    <ClInclude Include="myStruct.hpp">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="fileSystem.hpp">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="vkRender.hpp">
+      <Filter>Render</Filter>
+    </ClInclude>
+    <ClInclude Include="vkBuffer.hpp">
+      <Filter>Render\Resources</Filter>
+    </ClInclude>
+    <ClInclude Include="vkBackend.hpp">
+      <Filter>Render\Backend</Filter>
+    </ClInclude>
+    <ClInclude Include="vkCommand.hpp">
+      <Filter>Render\Backend</Filter>
+    </ClInclude>
+    <ClInclude Include="vkImage.hpp">
+      <Filter>Render\Resources</Filter>
+    </ClInclude>
+    <ClInclude Include="vkShader.hpp">
+      <Filter>Render\Resources</Filter>
+    </ClInclude>
+    <ClInclude Include="vkSampler.hpp">
+      <Filter>Render\Resources</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene.hpp">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="LoaderGltf.hpp">
+      <Filter>Loder</Filter>
+    </ClInclude>
+    <ClInclude Include="IRenderPass.hpp">
+      <Filter>Render\Pass</Filter>
+    </ClInclude>
+    <ClInclude Include="DepthPass.hpp">
+      <Filter>Render\Pass</Filter>
+    </ClInclude>
+    <ClInclude Include="GeometryManager.hpp">
+      <Filter>Render</Filter>
+    </ClInclude>
+    <ClInclude Include="GBufferPass.hpp">
+      <Filter>Render\Pass</Filter>
+    </ClInclude>
+    <ClInclude Include="LightPass.hpp">
+      <Filter>Render\Pass</Filter>
+    </ClInclude>
+    <ClInclude Include="RayTracingPass.hpp">
+      <Filter>Render\Pass</Filter>
+    </ClInclude>
+    <ClInclude Include="SceneStruct.hpp">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="RayTracingManager.hpp">
+      <Filter>Render</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="spv\compile.bat">
+      <Filter>外部资源文件\shaders</Filter>
+    </None>
+    <None Include="spv\depth\depthFrag.frag">
+      <Filter>外部资源文件\shaders\depth</Filter>
+    </None>
+    <None Include="spv\depth\depthVert.vs">
+      <Filter>外部资源文件\shaders\depth</Filter>
+    </None>
+    <None Include="spv\gBuffer\gbufferFrag.frag">
+      <Filter>外部资源文件\shaders\gBuffer</Filter>
+    </None>
+    <None Include="spv\gBuffer\gbufferVert.vs">
+      <Filter>外部资源文件\shaders\gBuffer</Filter>
+    </None>
+    <None Include="spv\light\lightFrag.frag">
+      <Filter>外部资源文件\shaders\light</Filter>
+    </None>
+    <None Include="spv\light\lightVert.vs">
+      <Filter>外部资源文件\shaders\light</Filter>
+    </None>
+  </ItemGroup>
+</Project>
