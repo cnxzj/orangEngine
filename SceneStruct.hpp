@@ -7,7 +7,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include<string>
 #include<memory>
-#include<vulkan\vulkan.hpp>
+#include<volk.h>
 #include"vkBuffer.hpp"
 namespace doro {
     struct Vertex {
@@ -81,9 +81,11 @@ namespace doro {
         glm::vec3 target = glm::vec3(0, 0, 0);
         glm::vec3 up = glm::vec3(0, 1, 0);
 
+        //获取视图矩阵
         glm::mat4 getViewMatrix() const {
             return glm::lookAt(position, target, up);
         }
+        //获取投影矩阵
         glm::mat4 getProjectionMatrix() const {
             if (type == Type::Perspective) {
                 return glm::perspective(fovY, aspect, nearZ, farZ);

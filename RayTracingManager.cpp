@@ -2,7 +2,8 @@
 #include "myStruct.hpp"
 
 namespace doro {
-	RayTracingManager::RayTracingManager(VkPhysicalDevice phyDevice, VkDevice dev,const std::vector<glm::mat4>& transfor) : device(dev),physicalDevice(phyDevice), transforms(transfor){
+	RayTracingManager::RayTracingManager(VkPhysicalDevice phyDevice, VkDevice dev,const std::vector<glm::mat4>& transfor) :
+		device(dev),physicalDevice(phyDevice), transforms(transfor){
 		
 	};
 	RayTracingManager::~RayTracingManager() {
@@ -10,14 +11,17 @@ namespace doro {
 	};
 	void RayTracingManager::build(vkCommand& cmd, const std::vector<GPUMesh>& meshes) {
 		cleanup();
+
 		for (auto& mesh : meshes) {
 			blasEntrys.push_back(buildBlas(mesh,cmd));
 		}
 		tlasEntry = buildTlas(cmd);
 	};
 	void RayTracingManager::updateTLAS(vkCommand& cmd,const std::vector<glm::mat4>& newTransforms) {
+
 		transforms = newTransforms;
-		tlasEntry = buildTlas(cmd);
+
+		tlasEntry= buildTlas(cmd);
 	};
 	void RayTracingManager::cleanup() {
 		// 1. Ïú»Ù TLAS ¾ä±ú

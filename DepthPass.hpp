@@ -11,7 +11,7 @@ namespace doro {
 		 DepthPass() = default;
 		 ~DepthPass();
 
-		 void init(VkDevice device, VkPhysicalDevice physicalDevice, VkFormat swapchainImageFormat, VkExtent2D extent,
+		 void init(VkDevice device, VkPhysicalDevice physicalDevice, VkFormat swapchainImageFormat, VkExtent2D extent, int MAX_FRAMES_IN_FLIGHT,
 			 const std::vector<VkImageView>& swapchainImageViews, vkCommand& command);
 
 		 void resize(VkExtent2D newExtent, const std::vector<VkImageView>& swapchainImageViews);
@@ -20,7 +20,17 @@ namespace doro {
 
 		 void clean() override;
 
-		 VkImageView getDepthImageView() const { return depthImage->getView(); }
+		 VkImageView getDepthImageView(uint32_t index) const { return depthImages[index]->getView(); }
+
+		 std::vector<VkImageView> getDepthImageViews() const {
+			 std::vector<VkImageView> DepthImageViews;
+			 DepthImageViews.reserve(MAX_FRAMES_IN_FLIGHT);
+			 for (auto& depthView : depthImages) {
+				 DepthImageViews.emplace_back(depthView->getView());
+			 }
+			 return DepthImageViews;
+		 };
+
 		 VkFormat getDepthFormat() const { return depthFormat; }
 	private:
 		void createDepthImage();
@@ -38,13 +48,15 @@ namespace doro {
 		VkExtent2D extent{};
 
 		VkFormat depthFormat{};
-		std::unique_ptr<vkImage> depthImage;
+		std::vector<std::unique_ptr<vkImage>> depthImages;
 
 		VkRenderPass renderPass = VK_NULL_HANDLE;
 		std::vector<VkFramebuffer> frameBuffers;
 
 		VkPipeline pipeline = VK_NULL_HANDLE;
 		VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
+
+		int MAX_FRAMES_IN_FLIGHT = 1;
 	};
 }
 

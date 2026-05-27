@@ -5,32 +5,42 @@ namespace doro {
 		clean();
 	};
 
-	void LightPass::init(VkDevice dev, VkPhysicalDevice phyDevice, VkExtent2D ext,
-		VkImageView positionView, VkImageView normalView, VkImageView albedoView, VkImageView materialView) {
+	void LightPass::init(VkDevice dev, VkPhysicalDevice phyDevice, VkExtent2D ext, int max_frames_in_flight,
+		const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews,
+		const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews){
 		device = dev;
 		physicalDevice = phyDevice;
 		extent = ext;
-
+		MAX_FRAMES_IN_FLIGHT = max_frames_in_flight;
 		createLightImage();
 		createLightSampler();
 		createRenderPass();
 		createFramebuffers();
 		createLightUBObuffer();
 		createDescriptorSetLayout();
+		createDescriptorPool();
+		createDescriptor(positionViews, normalViews, albedoViews, materialViews);
 		createPipelineLayout();
-		createDescriptor(positionView, normalView, albedoView, materialView);
 		createPipeline();
 	};
 
-	void LightPass::resize(VkExtent2D newExtent) {
-		hdrImage.reset();
-		extent = newExtent;
+	void LightPass::resize(VkExtent2D newExtent,int new_max_frames_in_flight) {
+		for (auto& hdr : hdrImages) {
+			hdr.reset();
+		}
+		hdrImages.clear();
+		for (auto& fb : framebuffers) {
+			vkDestroyFramebuffer(device, fb, nullptr);
+		}
+		framebuffers.clear();
 
+		extent = newExtent;
+		MAX_FRAMES_IN_FLIGHT = new_max_frames_in_flight;
 		createLightImage();
 		createFramebuffers();
 	};
 
-	void LightPass::record(VkCommandBuffer cmd) const {
+	void LightPass::record(VkCommandBuffer cmd, uint32_t index) const {
 		VkClearValue clearVale{};
 		clearVale.color = { 0.0f, 0.0f, 0.0f, 0.0f };
 		clearVale.depthStencil = { 1.0f, 0 };
@@ -38,7 +48,7 @@ namespace doro {
 		VkRenderPassBeginInfo beginInfo{};
 		beginInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
 		beginInfo.renderPass = LightRenderPass;
-		beginInfo.framebuffer = framebuffer;   // 离屏，非交换链
+		beginInfo.framebuffer = framebuffers[index];   // 离屏，非交换链
 		beginInfo.renderArea = { {0, 0}, extent };
 		beginInfo.clearValueCount = 1;
 		beginInfo.pClearValues = &clearVale;
@@ -57,7 +67,7 @@ namespace doro {
 		vkCmdSetViewport(cmd, 0, 1, &viewport);
 		vkCmdSetScissor(cmd, 0, 1, &scissor);
 		vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-		vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout,0, 1, &descriptorSet, 0, nullptr);
+		vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout,0, 1, &descriptorSet[index], 0, nullptr);
 		vkCmdDraw(cmd, 4, 1, 0, 0);
 
 		vkCmdEndRenderPass(cmd);
@@ -84,19 +94,27 @@ namespace doro {
 			vkDestroyRenderPass(device, LightRenderPass, nullptr);
 			LightRenderPass = VK_NULL_HANDLE;
 		}
-		if (framebuffer != VK_NULL_HANDLE) {
-			vkDestroyFramebuffer(device, framebuffer, nullptr);
-			framebuffer = VK_NULL_HANDLE;
+
+		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+			if (framebuffers[i] != VK_NULL_HANDLE) {
+				vkDestroyFramebuffer(device, framebuffers[i], nullptr);
+				framebuffers[i] = VK_NULL_HANDLE;
+			}
+
+			hdrImages[i].reset();
+			lightUboBuffers[i].reset();
 		}
-		hdrImage.reset();
+		
+		hdrImages.clear();
+		lightUboBuffers.clear();
+
 		sampler.reset();
-		lightUboBuffer.reset();
 	};
-	void LightPass::updateLightUBO(glm::vec4 direction, glm::vec4 color, glm::vec4 cameraPos) {
+	void LightPass::updateLightUBO(glm::vec4 direction, glm::vec4 color, glm::vec4 cameraPos, uint32_t index) {
 		glm::vec4 lightData[3] = { direction, color, cameraPos };
-		void* data = lightUboBuffer->map(0, sizeof(glm::vec4) * 3);
+		void* data = lightUboBuffers[index]->map(0, sizeof(glm::vec4) * 3);
 		memcpy(data, lightData, sizeof(lightData));
-		lightUboBuffer->unmap();
+		lightUboBuffers[index]->unmap();
 	};
 	void LightPass::createLightImage() {
 		ImageCreateInfo lightImageInfo{};
@@ -109,7 +127,10 @@ namespace doro {
 		lightImageInfo.memoryProperties = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 		lightImageInfo.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 
-		hdrImage = std::make_unique<vkImage>(lightImageInfo, physicalDevice, device);
+		hdrImages.resize(MAX_FRAMES_IN_FLIGHT);
+		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+			hdrImages[i] = std::make_unique<vkImage>(lightImageInfo, physicalDevice, device);
+		}	
 	};
 	void LightPass::createLightSampler() {
 		SamplerCreateInfo samplerInfo{};
@@ -158,30 +179,36 @@ namespace doro {
 	};
 
 	void LightPass::createFramebuffers() {
-		VkImageView attachmentFrameBuffer = hdrImage->getView();
+		framebuffers.resize(MAX_FRAMES_IN_FLIGHT);
+		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+			VkImageView attachmentFrameBuffer = hdrImages[i]->getView();
 
-		VkFramebufferCreateInfo framebufferInfo{};
-		framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-		framebufferInfo.attachmentCount = 1;
-		framebufferInfo.pAttachments = &attachmentFrameBuffer;
-		framebufferInfo.renderPass = LightRenderPass;
-		framebufferInfo.width = extent.width;
-		framebufferInfo.height = extent.height;
-		framebufferInfo.layers = 1;
-		
-		VkResult res = vkCreateFramebuffer(device, &framebufferInfo, nullptr, &framebuffer);
-		if (res != VK_SUCCESS) {
-			throw std::runtime_error("创建光照帧缓冲区失败");
+			VkFramebufferCreateInfo framebufferInfo{};
+			framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+			framebufferInfo.attachmentCount = 1;
+			framebufferInfo.pAttachments = &attachmentFrameBuffer;
+			framebufferInfo.renderPass = LightRenderPass;
+			framebufferInfo.width = extent.width;
+			framebufferInfo.height = extent.height;
+			framebufferInfo.layers = 1;
+
+			VkResult res = vkCreateFramebuffer(device, &framebufferInfo, nullptr, &framebuffers[i]);
+			if (res != VK_SUCCESS) {
+				throw std::runtime_error("创建光照帧缓冲区失败");
+			}
 		}
 	};
 	void LightPass::createLightUBObuffer() {
-		BufferCreateInfo uboInfo{};
-		uboInfo.size = sizeof(glm::vec4) * 3;
-		uboInfo.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
-		// 使用 HOST_VISIBLE 且 COHERENT，方便每帧直接映射更新
-		uboInfo.properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+		lightUboBuffers.resize(MAX_FRAMES_IN_FLIGHT);
+		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+			BufferCreateInfo uboInfo{};
+			uboInfo.size = sizeof(glm::vec4) * 3;
+			uboInfo.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
+			// 使用 HOST_VISIBLE 且 COHERENT，方便每帧直接映射更新
+			uboInfo.properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 
-		lightUboBuffer = std::make_unique<vkBuffer>(uboInfo, physicalDevice, device);
+			lightUboBuffers[i] = std::make_unique<vkBuffer>(uboInfo, physicalDevice, device);
+		}
 	};
 	void LightPass::createDescriptorSetLayout() {
 		std::array<VkDescriptorSetLayoutBinding, 5> bindings{};
@@ -212,68 +239,73 @@ namespace doro {
 		pipelineLayoutInfo.setLayoutCount = 1;
 		pipelineLayoutInfo.pSetLayouts = &descriptorSetLayout;
 		VkResult res = vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, &pipelineLayout);
-		if (res != VK_SUCCESS) { throw std::runtime_error("创建GBuffer管线布局失败"); }
+		if (res != VK_SUCCESS) { throw std::runtime_error("创建光照管线布局失败"); }
 	};
-	void LightPass::createDescriptor(VkImageView positionView, VkImageView normalView, VkImageView albedoView, VkImageView materialView) {
+	void LightPass::createDescriptorPool() {
 		std::array<VkDescriptorPoolSize, 2> poolSizes{};
 		poolSizes[0].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-		poolSizes[0].descriptorCount = 4;   // 4 张纹理
+		poolSizes[0].descriptorCount = static_cast<uint32_t>(4 * MAX_FRAMES_IN_FLIGHT);
 		poolSizes[1].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		poolSizes[1].descriptorCount = 1;   // 1 个 UBO
+		poolSizes[1].descriptorCount = static_cast<uint32_t>(1 * MAX_FRAMES_IN_FLIGHT);
 
 		VkDescriptorPoolCreateInfo poolInfo{};
 		poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
 		poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
 		poolInfo.pPoolSizes = poolSizes.data();
-		poolInfo.maxSets = 1;
-		VkResult res0 = vkCreateDescriptorPool(device, &poolInfo, nullptr, &descriptorPool);
-		if (res0 != VK_SUCCESS) {
+		poolInfo.maxSets = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+		VkResult res = vkCreateDescriptorPool(device, &poolInfo, nullptr, &descriptorPool);
+		if (res != VK_SUCCESS) {
 			throw std::runtime_error("创建光照描述符集池失败");
 		}
+	};
+	void LightPass::createDescriptor(const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews,
+									 const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews) {
+		descriptorSet.resize(MAX_FRAMES_IN_FLIGHT);
+		for (uint32_t idx = 0; idx < MAX_FRAMES_IN_FLIGHT; idx++) {
+			VkDescriptorSetAllocateInfo allocInfo{};
+			allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+			allocInfo.descriptorPool = descriptorPool;
+			allocInfo.descriptorSetCount = 1;
+			allocInfo.pSetLayouts = &descriptorSetLayout;
+			VkResult res = vkAllocateDescriptorSets(device, &allocInfo, &descriptorSet[idx]);
+			if (res != VK_SUCCESS) {
+				throw std::runtime_error("创建光照描述符集失败");
+			}
 
-		VkDescriptorSetAllocateInfo allocInfo{};
-		allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-		allocInfo.descriptorPool = descriptorPool;
-		allocInfo.descriptorSetCount = 1;
-		allocInfo.pSetLayouts = &descriptorSetLayout;
-		VkResult res1 = vkAllocateDescriptorSets(device, &allocInfo, &descriptorSet);
-		if (res1 != VK_SUCCESS) {
-			throw std::runtime_error("创建光照描述符集失败");
+			VkDescriptorBufferInfo bufferInfo{};
+			bufferInfo.buffer = lightUboBuffers[idx]->getBuffer();
+			bufferInfo.offset = 0;
+			bufferInfo.range = sizeof(glm::vec4) * 3;
+
+			VkDescriptorImageInfo imageInfos[4]{};
+			imageInfos[0].imageView = positionViews[idx]; // 从GBufferPass获取
+			imageInfos[1].imageView = normalViews[idx];
+			imageInfos[2].imageView = albedoViews[idx];
+			imageInfos[3].imageView = materialViews[idx];
+			for (int i = 0; i < 4; ++i) {
+				imageInfos[i].sampler = sampler->getSampler(); // 4张图用同一个采样器
+				imageInfos[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+			}
+
+			std::array<VkWriteDescriptorSet, 5> writes{};
+
+			for (uint32_t i = 0; i < 4; ++i) {
+				writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+				writes[i].dstSet = descriptorSet[idx];
+				writes[i].dstBinding = i;
+				writes[i].descriptorCount = 1;
+				writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+				writes[i].pImageInfo = &imageInfos[i];
+			}
+			writes[4].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+			writes[4].dstSet = descriptorSet[idx];
+			writes[4].dstBinding = 4;
+			writes[4].descriptorCount = 1;
+			writes[4].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+			writes[4].pBufferInfo = &bufferInfo;
+
+			vkUpdateDescriptorSets(device, 5, writes.data(), 0, nullptr);
 		}
-
-		VkDescriptorBufferInfo bufferInfo{};
-		bufferInfo.buffer = lightUboBuffer->getBuffer();
-		bufferInfo.offset = 0;
-		bufferInfo.range = sizeof(glm::vec4) * 3;
-
-		VkDescriptorImageInfo imageInfos[4]{};
-		imageInfos[0].imageView = positionView; // 从GBufferPass获取
-		imageInfos[1].imageView = normalView;
-		imageInfos[2].imageView = albedoView;
-		imageInfos[3].imageView = materialView;
-		for (int i = 0; i < 4; ++i) {
-			imageInfos[i].sampler = sampler->getSampler(); // 4张图用同一个采样器
-			imageInfos[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-		}
-
-		std::array<VkWriteDescriptorSet, 5> writes{};
-
-		for (uint32_t i = 0; i < 4; ++i) {
-			writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-			writes[i].dstSet = descriptorSet;                
-			writes[i].dstBinding = i;                      
-			writes[i].descriptorCount = 1;                   
-			writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; 
-			writes[i].pImageInfo = &imageInfos[i];           
-		}
-		writes[4].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-		writes[4].dstSet = descriptorSet;                    
-		writes[4].dstBinding = 4;                          
-		writes[4].descriptorCount = 1;
-		writes[4].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER; 
-		writes[4].pBufferInfo = &bufferInfo;                
-
-		vkUpdateDescriptorSets(device, 5, writes.data(), 0, nullptr);
 	};
 
 	void LightPass::createPipeline() {

@@ -4,11 +4,14 @@
 #include "vkBackend.hpp"
 #include "vkCommand.hpp"
 #include "Scene.hpp"
+#include "cameraManager.hpp"
 #include"GeometryManager.hpp"
 #include"RayTracingManager.hpp"
 #include"DepthPass.hpp"
 #include"GBufferPass.hpp"
 #include"LightPass.hpp"
+#include"RayTracingPass.hpp"
+#include"CompositePass.hpp"
 namespace doro {
 	class vkRender
 	{
@@ -24,6 +27,7 @@ namespace doro {
 		vkBackend vk;
 		vkCommand vkCmd;
 		std::unique_ptr<Scene> scene;
+		std::unique_ptr<cameraManager> camManager;
 		std::unique_ptr<GeometryManager> gpuManager;
 		std::unique_ptr<RayTracingManager> rayManager;
 
@@ -32,6 +36,8 @@ namespace doro {
 		DepthPass depthPass;
 		GBufferPass gbufferPass;
 		LightPass lightPass;
+		RayTracingPass rayTracingPass;
+		CompositePass compositePass;
 	};
 }
 

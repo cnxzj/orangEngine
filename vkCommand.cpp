@@ -87,45 +87,45 @@ namespace doro {
 		}
 		std::cout << "命令同步创建成功" << '\n';
 	};
-	VkCommandBuffer vkCommand::beginFrame(uint32_t imageIndex)
+	VkCommandBuffer vkCommand::beginFrame(uint32_t currFrame)
 	{
-		vkWaitForFences(device, 1, &inFlightFences[imageIndex], VK_TRUE, UINT64_MAX);
-		vkResetFences(device, 1, &inFlightFences[imageIndex]);
+		vkWaitForFences(device, 1, &inFlightFences[currFrame], VK_TRUE, UINT64_MAX);
+		vkResetFences(device, 1, &inFlightFences[currFrame]);
 
-		vkResetCommandBuffer(commandBuffers[imageIndex], 0);
+		vkResetCommandBuffer(commandBuffers[currFrame], 0);
 		VkCommandBufferBeginInfo beginInfo{};
 		beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 		beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-		vkBeginCommandBuffer(commandBuffers[imageIndex], &beginInfo);
+		vkBeginCommandBuffer(commandBuffers[currFrame], &beginInfo);
 
-		return commandBuffers[imageIndex];
+		return commandBuffers[currFrame];
 	}
-	VkResult vkCommand::submitFrame(uint32_t imageIndex) {
-		vkEndCommandBuffer(commandBuffers[imageIndex]);
+	VkResult vkCommand::submitFrame(uint32_t currFamge, uint32_t imageIndex) {
+		vkEndCommandBuffer(commandBuffers[currFamge]);
 
 		VkSubmitInfo submitInfo{};
 		submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-		VkSemaphore waitSemaphores[] = { imageAvailableSemaphores[imageIndex] };
+		VkSemaphore waitSemaphores[] = { imageAvailableSemaphores[currFamge] };
 		VkPipelineStageFlags waitStages[] = { VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT };
 		submitInfo.waitSemaphoreCount = 1;
 		submitInfo.pWaitSemaphores = waitSemaphores;
 		submitInfo.pWaitDstStageMask = waitStages;
 
 		submitInfo.commandBufferCount = 1;
-		submitInfo.pCommandBuffers = &commandBuffers[imageIndex];
+		submitInfo.pCommandBuffers = &commandBuffers[currFamge];
 
 		VkSemaphore signalSemaphores[] = { renderFinishedSemaphores[imageIndex] };
 		submitInfo.signalSemaphoreCount = 1;
 		submitInfo.pSignalSemaphores = signalSemaphores;
 
-		VkResult result = vkQueueSubmit(graphicsQueue, 1, &submitInfo, inFlightFences[imageIndex]);
+		VkResult result = vkQueueSubmit(graphicsQueue, 1, &submitInfo, inFlightFences[currFamge]);
 		return result;
 	};
 	VkResult vkCommand::presentFrame(uint32_t currFamge, uint32_t imageIndex, VkSwapchainKHR swapchain) {
 		VkPresentInfoKHR presentInfo{};
 		presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
 		presentInfo.waitSemaphoreCount = 1;
-		presentInfo.pWaitSemaphores = &renderFinishedSemaphores[currFamge];
+		presentInfo.pWaitSemaphores = &renderFinishedSemaphores[imageIndex];
 
 		VkSwapchainKHR swapChains[] = { swapchain };
 		presentInfo.swapchainCount = 1;

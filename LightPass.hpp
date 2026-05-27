@@ -9,16 +9,27 @@ namespace doro {
 		LightPass() = default;
 		~LightPass();
 
-		void init(VkDevice device, VkPhysicalDevice physicalDevice,VkExtent2D extent, 
-			VkImageView positionView, VkImageView normalView, VkImageView albedoView, VkImageView materialView) ;
+		void init(VkDevice device, VkPhysicalDevice physicalDevice,VkExtent2D extent, int MAX_FRAMES_IN_FLIGHT,
+			const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews, 
+			const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews) ;
 
-		void resize(VkExtent2D newExtent) ;
+		void resize(VkExtent2D newExtent, int new_max_frames_in_flight) ;
 
-		void record(VkCommandBuffer cmd) const;
+		void record(VkCommandBuffer cmd,uint32_t index) const;
 
 		void clean();
 
-		void updateLightUBO(glm::vec4 direction, glm::vec4 color, glm::vec4 cameraPos);//三个参数分别是方向，颜色，强度
+		void updateLightUBO(glm::vec4 direction, glm::vec4 color, glm::vec4 cameraPos,uint32_t index);//参数分别是方向，颜色，强度,飞行帧索引
+
+		VkImageView getHdrView(uint32_t index) const { return hdrImages[index]->getView(); };
+		std::vector<VkImageView> getHdrViews() const {
+			std::vector<VkImageView> HdrViews;
+			HdrViews.reserve(MAX_FRAMES_IN_FLIGHT);
+			for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+				HdrViews.emplace_back(hdrImages[i]->getView());
+			}
+			return HdrViews;
+		};
 	private:
 		void createLightImage();
 
@@ -32,9 +43,12 @@ namespace doro {
 
 		void createDescriptorSetLayout();
 
+		void createDescriptorPool();
+
 		void createPipelineLayout();
 
-		void createDescriptor(VkImageView positionView, VkImageView normalView, VkImageView albedoView, VkImageView materialView);
+		void createDescriptor(const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews,
+			const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews);
 
 		void createPipeline();
 
@@ -44,20 +58,22 @@ namespace doro {
 		VkExtent2D extent{};
 
 		VkRenderPass LightRenderPass{};
-		VkFramebuffer framebuffer{};
+		std::vector<VkFramebuffer> framebuffers{};
 
 		VkPipeline pipeline{};
 		VkPipelineLayout pipelineLayout{};
 
 		VkDescriptorSetLayout descriptorSetLayout{};
 		VkDescriptorPool descriptorPool{};
-		VkDescriptorSet descriptorSet{};
+		std::vector<VkDescriptorSet> descriptorSet{};
 
-		std::unique_ptr<vkImage> hdrImage;
+		std::vector<std::unique_ptr<vkImage>> hdrImages;
 
-		std::unique_ptr<vkBuffer> lightUboBuffer;
+		std::vector<std::unique_ptr<vkBuffer>> lightUboBuffers;
 
 		std::unique_ptr<vkSampler> sampler;
+
+		int MAX_FRAMES_IN_FLIGHT = 1;
 	};
 }
 

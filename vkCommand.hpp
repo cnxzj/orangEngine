@@ -1,5 +1,5 @@
 #pragma once
-#include <vulkan\vulkan.hpp>
+#include <volk.h>
 #include<functional>
 #include<iostream>
 namespace doro {
@@ -31,7 +31,7 @@ namespace doro {
 		//获取当前帧的命令缓冲区
 		VkCommandBuffer beginFrame(uint32_t imageIndex);
 		//提交当前帧到图形队列，并完成同步信号量的衔接
-		VkResult submitFrame(uint32_t imageIndex);
+		VkResult submitFrame(uint32_t currFamge, uint32_t imageIndex);
 		//将渲染完成的图像呈现到屏幕
 		VkResult presentFrame(uint32_t currFamge,uint32_t imageIndex, VkSwapchainKHR swapchain);
 	private:

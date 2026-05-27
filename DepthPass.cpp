@@ -5,13 +5,13 @@ namespace doro {
 		clean();
 	};
 
-	void DepthPass::init(VkDevice dev, VkPhysicalDevice physicalDev, VkFormat swapchainImageFormat, VkExtent2D ex,
+	void DepthPass::init(VkDevice dev, VkPhysicalDevice physicalDev, VkFormat swapchainImageFormat, VkExtent2D ex, int max_FRAMES_IN_FLIGHT,
 		const std::vector<VkImageView>& swapchainImageViews, vkCommand& command) {
 		device = dev;
 		physicalDevice = physicalDev;
 		extent = ex;
 		depthFormat = findDepthFormat(physicalDev);
-
+		MAX_FRAMES_IN_FLIGHT = max_FRAMES_IN_FLIGHT;
 		createDepthImage();
 		createRenderPass(swapchainImageFormat);
 		createFramebuffers(swapchainImageViews);
@@ -28,11 +28,11 @@ namespace doro {
 
 		createFramebuffers(swapchainImageViews);
 	};
-	void DepthPass::record(VkCommandBuffer cmd, uint32_t imageIndex, const std::vector<GPUMesh>& meshes, const glm::mat4& MVP) const{
+	void DepthPass::record(VkCommandBuffer cmd, uint32_t currFrame, const std::vector<GPUMesh>& meshes, const glm::mat4& MVP) const{
 		VkRenderPassBeginInfo beginInfo{};
 		beginInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
 		beginInfo.renderPass = renderPass;
-		beginInfo.framebuffer = frameBuffers[imageIndex];
+		beginInfo.framebuffer = frameBuffers[currFrame];
 		beginInfo.renderArea = { {0, 0}, extent };
 
 		VkClearValue clearValue{};
@@ -92,6 +92,8 @@ namespace doro {
 	};
 
 	void DepthPass::createDepthImage() {
+		depthImages.resize(MAX_FRAMES_IN_FLIGHT);
+		
 		ImageCreateInfo info{};
 		info.width = extent.width;
 		info.height = extent.height;
@@ -102,7 +104,9 @@ namespace doro {
 		info.samples = VK_SAMPLE_COUNT_1_BIT;
 		info.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 
-		depthImage = std::make_unique<vkImage>(info, physicalDevice, device);
+		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+			depthImages[i] = std::make_unique<vkImage>(info, physicalDevice, device);
+		}
 	};
 	void DepthPass::createRenderPass(VkFormat swapchainImageFormat) {
 		VkAttachmentDescription depthAttachment{};
@@ -141,7 +145,7 @@ namespace doro {
 		frameBuffers.resize(count);
 
 		for (uint32_t i = 0; i < count; i++) {
-			VkImageView attachments[] = { depthImage->getView() };
+			VkImageView attachments[] = { depthImages[i]->getView()};
 			VkFramebufferCreateInfo info{};
 			info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
 			info.renderPass = renderPass;

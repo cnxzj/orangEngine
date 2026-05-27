@@ -1,5 +1,5 @@
 #pragma once
-#include <vulkan/vulkan.h>
+#include <volk.h>
 #include <functional>
 #include<iostream>
 #include "myStruct.hpp"
@@ -30,7 +30,7 @@ namespace doro {
 		//用于查找内存类型的辅助函数，在缓冲区分配内存时调用
 		uint32_t findMemoryType(uint32_t typeFilter,VkMemoryPropertyFlags properties);
 		// 分配并绑定设备内存
-		void allocateMemory(VkPhysicalDevice physicalDevice);
+		void allocateMemory(VkPhysicalDevice physicalDevice, VkBufferCreateInfo& info);
 	private:
 		VkDevice device{};						 //逻辑设备
 		VkPhysicalDevice physicalDevice{};		 //物理设备

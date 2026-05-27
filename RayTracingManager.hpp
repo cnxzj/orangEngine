@@ -1,6 +1,6 @@
 #pragma once
 #include"SceneStruct.hpp"
-#include<vulkan\vulkan.h>
+#include<volk.h>
 namespace doro {
 	class RayTracingManager
 	{
@@ -30,9 +30,11 @@ namespace doro {
 		VkPhysicalDevice physicalDevice{};
 
 		std::vector<BlasEntry> blasEntrys{};
+
 		TlasEntry tlasEntry{};
 
 		std::vector<glm::mat4> transforms{};
+
 	};
 }
 

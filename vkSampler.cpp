@@ -1,6 +1,7 @@
 #include "vkSampler.hpp"
+#include <stdexcept>
 namespace doro {
-	vkSampler::vkSampler(const SamplerCreateInfo& info, VkDevice device) {
+	vkSampler::vkSampler(const SamplerCreateInfo& info, VkDevice dev):device(dev) {
 		VkSamplerCreateInfo samplerInfo{};
 		samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
 		samplerInfo.magFilter = info.magFilter;

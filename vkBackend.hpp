@@ -2,7 +2,7 @@
 #include<SDL.h>
 #include<SDL_vulkan.h>
 #include<vector>
-#include<vulkan\vulkan.hpp>
+#include<volk.h>
 #include<iostream>
 
 #include "myStruct.hpp"
@@ -94,7 +94,7 @@ namespace doro {
 
 		VkQueue graphicsQueue;						//图形命令队列句柄
 		VkQueue presentQueue;						//呈现命令队列句柄
-		int MAX_FRAMES_IN_FLIGHT = 2;				//最大同时飞行的帧，这是很直观的翻译，理解为交换链会同时处理多少帧图片，默认为2，交换链创建时重新初始化
+		int MAX_FRAMES_IN_FLIGHT = 1;				//最大同时飞行的帧，这是很直观的翻译，理解为交换链会同时处理多少帧图片，默认为2，交换链创建时重新初始化
 		std::vector<VkImage> swapChainImages;		//交换链中飞行帧图像句柄
 		VkFormat swapChainImageFormat;				//交换链中定义的最终图像格式
 		VkExtent2D swapChainExtent;					//交换链中定义的最终分辨率

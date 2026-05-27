@@ -1,0 +1,54 @@
+#version 460
+#extension GL_EXT_ray_tracing : require
+
+// 输入：屏幕像素坐标
+layout(location = 0) rayPayloadEXT vec3 hitColor;
+
+// 输出：存储图像，用于写入最终颜色
+layout(binding = 0, rgba16f) uniform image2D outputImage;
+
+// 相机数据
+layout(binding = 1) uniform CameraUBO {
+    mat4 viewInverse;
+    mat4 projInverse;
+    vec4 cameraPos;
+} camera;
+
+// GBuffer 纹理（先声明，暂不使用）
+layout(binding = 2) uniform sampler2D positionSampler;
+layout(binding = 3) uniform sampler2D normalSampler;
+
+// 顶层加速结构
+layout(binding = 4) uniform accelerationStructureEXT tlas;
+
+void main() {
+    // 获取当前像素坐标
+    ivec2 pixelCoord = ivec2(gl_LaunchIDEXT.xy);
+    vec2 uv = (vec2(pixelCoord) + 0.5) / vec2(gl_LaunchSizeEXT.xy);
+
+    // 从 GBuffer 读取世界空间位置（暂不发射光线，先用固定视线测试）
+    vec3 worldPos = texture(positionSampler, uv).rgb;
+    vec3 worldNormal = texture(normalSampler, uv).rgb * 2.0 - 1.0;
+
+    // 如果当前位置没有几何体（GBuffer 位置为 0），则直接输出天空色
+    if (length(worldPos) < 0.001) {
+        imageStore(outputImage, pixelCoord, vec4(0.0, 0.0, 0.0, 1.0));
+        return;
+    }
+
+    // 构造一条从相机到世界空间的视线方向
+    vec3 rayOrigin = camera.cameraPos.xyz;
+    vec3 rayDir = normalize(worldPos - rayOrigin);
+
+    // 设置光线参数
+    uint rayFlags = gl_RayFlagsOpaqueEXT;
+    uint cullMask = 0xFF;
+    float tMin = 0.001;
+    float tMax = 10000.0;
+
+    // 发射光线
+    traceRayEXT(tlas, rayFlags, cullMask, 0, 0, 0, rayOrigin, tMin, rayDir, tMax, 0);
+
+    // hitColor 由命中着色器写入
+    imageStore(outputImage, pixelCoord, vec4(hitColor, 1.0));
+}

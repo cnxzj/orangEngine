@@ -71,11 +71,11 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <ExternalIncludePath>E:\Clibrary\gltf;E:\Clibrary\tiny_obj_loader;E:\Clibrary\SDL2\SDL2-2.32.10\include;E:\vulkan\vk\Include;E:\Clibrary\SDL2\SDL2_ttf-2.24.0\include;E:\Clibrary\SDL2\SDL2_image-2.8.8\include;$(ExternalIncludePath)</ExternalIncludePath>
+    <ExternalIncludePath>E:\Clibrary\Volk;E:\Clibrary\gltf;E:\Clibrary\tiny_obj_loader;E:\Clibrary\SDL2\SDL2-2.32.10\include;E:\vulkan\vk\Include;E:\Clibrary\SDL2\SDL2_ttf-2.24.0\include;E:\Clibrary\SDL2\SDL2_image-2.8.8\include;$(ExternalIncludePath)</ExternalIncludePath>
     <LibraryPath>E:\Clibrary\SDL2\SDL2_image-2.8.8\lib\x64;E:\Clibrary\SDL2\SDL2_ttf-2.24.0\lib\x64;E:\Clibrary\SDL2\SDL2-2.32.10\lib\x64;E:\vulkan\vk\Lib;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <ExternalIncludePath>E:\Clibrary\gltf;E:\Clibrary\tiny_obj_loader;E:\Clibrary\SDL2\SDL2-2.32.10\include;E:\vulkan\vk\Include;E:\Clibrary\SDL2\SDL2_ttf-2.24.0\include;E:\Clibrary\SDL2\SDL2_image-2.8.8\include;$(ExternalIncludePath)</ExternalIncludePath>
+    <ExternalIncludePath>E:\Clibrary\Volk;E:\Clibrary\gltf;E:\Clibrary\tiny_obj_loader;E:\Clibrary\SDL2\SDL2-2.32.10\include;E:\vulkan\vk\Include;E:\Clibrary\SDL2\SDL2_ttf-2.24.0\include;E:\Clibrary\SDL2\SDL2_image-2.8.8\include;$(ExternalIncludePath)</ExternalIncludePath>
     <LibraryPath>E:\Clibrary\SDL2\SDL2_image-2.8.8\lib\x64;E:\Clibrary\SDL2\SDL2_ttf-2.24.0\lib\x64;E:\Clibrary\SDL2\SDL2-2.32.10\lib\x64;E:\vulkan\vk\Lib;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -112,7 +112,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;VULKAN_HPP_ENABLE_DYNAMIC_LOADER_TOOL=1</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>E:\Clibrary\gltf;E:\Clibrary\tiny_obj_loader;E:\Clibrary\glm-1.0.2;E:\Clibrary\SDL2\SDL2-2.32.10\include;E:\vulkan\vk\Include;E:\Clibrary\SDL2\SDL2_image-2.8.8\include;E:\Clibrary\SDL2\SDL2_ttf-2.24.0\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>E:\Clibrary\Volk;E:\Clibrary\gltf;E:\Clibrary\tiny_obj_loader;E:\Clibrary\glm-1.0.2;E:\Clibrary\SDL2\SDL2-2.32.10\include;E:\vulkan\vk\Include;E:\Clibrary\SDL2\SDL2_image-2.8.8\include;E:\Clibrary\SDL2\SDL2_ttf-2.24.0\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
@@ -131,7 +131,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>E:\Clibrary\gltf;E:\Clibrary\tiny_obj_loader;E:\Clibrary\glm-1.0.2;E:\Clibrary\SDL2\SDL2-2.32.10\include;E:\vulkan\vk\Include;E:\Clibrary\SDL2\SDL2_image-2.8.8\include;E:\Clibrary\SDL2\SDL2_ttf-2.24.0\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>E:\Clibrary\Volk;E:\Clibrary\gltf;E:\Clibrary\tiny_obj_loader;E:\Clibrary\glm-1.0.2;E:\Clibrary\SDL2\SDL2-2.32.10\include;E:\vulkan\vk\Include;E:\Clibrary\SDL2\SDL2_image-2.8.8\include;E:\Clibrary\SDL2\SDL2_ttf-2.24.0\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
@@ -146,7 +146,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="application.cpp" />
+    <ClCompile Include="cameraManager.cpp" />
     <ClCompile Include="cgltfPch.cpp" />
+    <ClCompile Include="CompositePass.cpp" />
     <ClCompile Include="DepthPass.cpp" />
     <ClCompile Include="GBufferPass.cpp" />
     <ClCompile Include="GeometryManager.cpp" />
@@ -164,9 +166,12 @@
     <ClCompile Include="vkRender.cpp" />
     <ClCompile Include="vkSampler.cpp" />
     <ClCompile Include="vkShader.cpp" />
+    <ClCompile Include="volk_dynamic.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="application.hpp" />
+    <ClInclude Include="cameraManager.hpp" />
+    <ClInclude Include="CompositePass.hpp" />
     <ClInclude Include="DepthPass.hpp" />
     <ClInclude Include="fileSystem.hpp" />
     <ClInclude Include="GBufferPass.hpp" />
@@ -180,6 +185,7 @@
     <ClInclude Include="SceneStruct.hpp" />
     <ClInclude Include="sdlSystem.hpp" />
     <ClInclude Include="myStruct.hpp" />
+    <ClInclude Include="util.hpp" />
     <ClInclude Include="vkBackend.hpp" />
     <ClInclude Include="vkBuffer.hpp" />
     <ClInclude Include="vkCommand.hpp" />
@@ -190,12 +196,17 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="spv\compile.bat" />
+    <None Include="spv\composite\compositeFrag.frag" />
+    <None Include="spv\composite\compositeVert.vs" />
     <None Include="spv\depth\depthFrag.frag" />
     <None Include="spv\depth\depthVert.vs" />
     <None Include="spv\gBuffer\gbufferFrag.frag" />
     <None Include="spv\gBuffer\gbufferVert.vs" />
     <None Include="spv\light\lightFrag.frag" />
     <None Include="spv\light\lightVert.vs" />
+    <None Include="spv\rayTracing\closesthit.rchit" />
+    <None Include="spv\rayTracing\miss.rmiss" />
+    <None Include="spv\rayTracing\raygen.rgen" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -1,4 +1,6 @@
 #include "vkBackend.hpp"
+#include<iostream>
+#include<algorithm>
 namespace doro {
 	vkBackend::~vkBackend() {
 		vkDeviceWaitIdle(logicalDevice);
@@ -19,6 +21,10 @@ namespace doro {
 	};
 
 	void vkBackend::initVulkanInstance(SDL_Window* sdlwindow) {
+		VkResult result = volkInitialize();  // 这会从加载器获取 vkGetInstanceProcAddr
+		if (result != VK_SUCCESS) {
+			throw std::runtime_error("未找到vulkan运行时的库");
+		}
 		//定义要启用的层
 		const std::vector<const char*> validationLayers = {
 			"VK_LAYER_KHRONOS_validation" //标准验证层
@@ -67,6 +73,9 @@ namespace doro {
 			}
 			throw std::runtime_error("vulkan实例化失败");
 		}
+		
+		// 然后加载所有实例相关的函数指针
+		volkLoadInstance(instance);
 		std::cout << "vulkan实例化成功" << '\n';
 	}
 	void vkBackend::initSurface(SDL_Window* sdlwindow) {
@@ -156,6 +165,8 @@ namespace doro {
 		if (logcalResult == VK_SUCCESS) { std::cout << "逻辑设备初始化成功" << '\n'; }
 		vkGetDeviceQueue(logicalDevice, queueindice.graphicsFamily.value(), 0, &graphicsQueue);
 		vkGetDeviceQueue(logicalDevice, queueindice.presentFamily.value(), 0, &presentQueue);
+
+		volkLoadDevice(logicalDevice);
 	};
 	void vkBackend::createCommandPool() {
 		QueueFamilyIndices queueFamileIndices = findQueueFamilies(physicalDevice);

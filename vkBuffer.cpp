@@ -10,7 +10,7 @@ namespace doro {
 		if (vkCreateBuffer(device, &bufferInfo, nullptr, &buffer) != VK_SUCCESS) {
 			throw std::runtime_error("创建缓冲区失败");
 		}
-		allocateMemory(physicalDevice);
+		allocateMemory(physicalDevice,bufferInfo);
 	};
 	vkBuffer::~vkBuffer() {
 		if (mappedData != nullptr) {
@@ -63,13 +63,21 @@ namespace doro {
 		}
 		throw std::runtime_error("未找到缓冲区所需类型内存");
 	};
-	void vkBuffer::allocateMemory(VkPhysicalDevice physicalDevice) {
+	void vkBuffer::allocateMemory(VkPhysicalDevice physicalDevice, VkBufferCreateInfo& info) {
 		VkMemoryRequirements memRequirements;
 		vkGetBufferMemoryRequirements(device, buffer, &memRequirements);
 		VkMemoryAllocateInfo allocInfo{};
 		allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
 		allocInfo.allocationSize = memRequirements.size;
 		allocInfo.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties);
+
+		// 如果缓冲区需要设备地址，必须在分配时显式指定
+		VkMemoryAllocateFlagsInfo flagsInfo{};
+		if (info.usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) {
+			flagsInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;
+			flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+			allocInfo.pNext = &flagsInfo;
+		}
 
 		if (vkAllocateMemory(device, &allocInfo, nullptr, &memory) != VK_SUCCESS) {
 			throw std::runtime_error("缓冲区内存分配失败");

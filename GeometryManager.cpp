@@ -32,7 +32,8 @@ namespace doro {
             //¶¥µã»º³å
             BufferCreateInfo vtxInfo{};
             vtxInfo.size = meshData.vertices.size() * sizeof(Vertex);
-            vtxInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            vtxInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT| VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
+                VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
             vtxInfo.properties = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
             auto vbo = std::make_unique<vkBuffer>(vtxInfo, phyDevice, device);
@@ -41,7 +42,8 @@ namespace doro {
             //Ë÷Òý»º³å
             BufferCreateInfo idxInfo{};
             idxInfo.size = meshData.indices.size() * sizeof(uint32_t);
-            idxInfo.usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            idxInfo.usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT| VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
+                VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
             idxInfo.properties = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
             auto ibo = std::make_unique<vkBuffer>(idxInfo, phyDevice, device);

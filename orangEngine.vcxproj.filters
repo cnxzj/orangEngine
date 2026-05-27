@@ -40,6 +40,15 @@
     <Filter Include="外部资源文件\shaders\light">
       <UniqueIdentifier>{34244ee5-6bc5-412b-9d1b-96c0704cfd37}</UniqueIdentifier>
     </Filter>
+    <Filter Include="外部资源文件\shaders\rayTracing">
+      <UniqueIdentifier>{c85a1886-e80d-40e4-8a3e-238da42d762a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Render\resourceManager">
+      <UniqueIdentifier>{99480872-954a-4907-bcc9-b45c660a1b24}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="外部资源文件\shaders\composite">
+      <UniqueIdentifier>{1328ac8f-53cb-420d-9c3e-6e13f47b3a31}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -82,9 +91,6 @@
     <ClCompile Include="DepthPass.cpp">
       <Filter>Render\Pass</Filter>
     </ClCompile>
-    <ClCompile Include="GeometryManager.cpp">
-      <Filter>Render</Filter>
-    </ClCompile>
     <ClCompile Include="GBufferPass.cpp">
       <Filter>Render\Pass</Filter>
     </ClCompile>
@@ -94,8 +100,20 @@
     <ClCompile Include="RayTracingPass.cpp">
       <Filter>Render\Pass</Filter>
     </ClCompile>
+    <ClCompile Include="volk_dynamic.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="RayTracingManager.cpp">
-      <Filter>Render</Filter>
+      <Filter>Render\resourceManager</Filter>
+    </ClCompile>
+    <ClCompile Include="GeometryManager.cpp">
+      <Filter>Render\resourceManager</Filter>
+    </ClCompile>
+    <ClCompile Include="cameraManager.cpp">
+      <Filter>Render\resourceManager</Filter>
+    </ClCompile>
+    <ClCompile Include="CompositePass.cpp">
+      <Filter>Render\Pass</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -144,9 +162,6 @@
     <ClInclude Include="DepthPass.hpp">
       <Filter>Render\Pass</Filter>
     </ClInclude>
-    <ClInclude Include="GeometryManager.hpp">
-      <Filter>Render</Filter>
-    </ClInclude>
     <ClInclude Include="GBufferPass.hpp">
       <Filter>Render\Pass</Filter>
     </ClInclude>
@@ -160,7 +175,19 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="RayTracingManager.hpp">
-      <Filter>Render</Filter>
+      <Filter>Render\resourceManager</Filter>
+    </ClInclude>
+    <ClInclude Include="GeometryManager.hpp">
+      <Filter>Render\resourceManager</Filter>
+    </ClInclude>
+    <ClInclude Include="cameraManager.hpp">
+      <Filter>Render\resourceManager</Filter>
+    </ClInclude>
+    <ClInclude Include="util.hpp">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="CompositePass.hpp">
+      <Filter>Render\Pass</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -184,6 +211,21 @@
     </None>
     <None Include="spv\light\lightVert.vs">
       <Filter>外部资源文件\shaders\light</Filter>
+    </None>
+    <None Include="spv\rayTracing\closesthit.rchit">
+      <Filter>外部资源文件\shaders\rayTracing</Filter>
+    </None>
+    <None Include="spv\rayTracing\miss.rmiss">
+      <Filter>外部资源文件\shaders\rayTracing</Filter>
+    </None>
+    <None Include="spv\rayTracing\raygen.rgen">
+      <Filter>外部资源文件\shaders\rayTracing</Filter>
+    </None>
+    <None Include="spv\composite\compositeFrag.frag">
+      <Filter>外部资源文件\shaders\composite</Filter>
+    </None>
+    <None Include="spv\composite\compositeVert.vs">
+      <Filter>外部资源文件\shaders\composite</Filter>
     </None>
   </ItemGroup>
 </Project>
