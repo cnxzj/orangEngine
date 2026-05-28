@@ -23,7 +23,13 @@ namespace doro {
 				   VkAccelerationStructureKHR tlas,
 				   const std::vector<VkBuffer>& cameraBuffers);
 
-		void resize(VkExtent2D newExtent);
+		void resize(VkExtent2D newExtent, 
+			const std::vector<VkImageView>& positionViews,
+			const std::vector<VkImageView>& normalViews,
+			const std::vector<VkImageView>& albedoViews,
+			const std::vector<VkImageView>& materialViews,
+			VkAccelerationStructureKHR tlas,
+			const std::vector<VkBuffer>& cameraBuffers);
 
 		void record(VkCommandBuffer cmd,uint32_t index) const;
 
@@ -55,12 +61,14 @@ namespace doro {
 		void createDescriptorPool();
 
 		// 创建资源描述符
-		void createDescriptorSet(const std::vector<VkImageView>& positionViews,
-								 const std::vector<VkImageView>& normalViews,
-								 const std::vector<VkImageView>& albedoViews,
-								 const std::vector<VkImageView>& materialViews,
-								 VkAccelerationStructureKHR tlas,
-								 const std::vector<VkBuffer>& cameraBuffers);
+		void createDescriptorSet();
+
+		void updateDescriptorSet(const std::vector<VkImageView>& positionViews,
+			const std::vector<VkImageView>& normalViews,
+			const std::vector<VkImageView>& albedoViews,
+			const std::vector<VkImageView>& materialViews,
+			VkAccelerationStructureKHR tlas,
+			const std::vector<VkBuffer>& cameraBuffers);
 
 		// 创建光线追踪管线布局
 		void createPipelineLayout();

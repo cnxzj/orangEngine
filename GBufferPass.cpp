@@ -47,6 +47,7 @@ namespace doro {
 
 		createGBufferImages();
 		createFramebuffers(depthImageViews);
+		updateDescriptorSets();
 	};
 	void GBufferPass::record(VkCommandBuffer cmd, uint32_t imageIndex, const std::vector<GPUMesh>& meshes, const glm::mat4& V, const glm::mat4& P) const {
 		VkRenderPassBeginInfo beginInfo{};

@@ -13,7 +13,8 @@ namespace doro {
 			const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews, 
 			const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews) ;
 
-		void resize(VkExtent2D newExtent, int new_max_frames_in_flight) ;
+		void resize(VkExtent2D newExtent, int new_max_frames_in_flight, const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews,
+			const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews) ;
 
 		void record(VkCommandBuffer cmd,uint32_t index) const;
 
@@ -47,8 +48,11 @@ namespace doro {
 
 		void createPipelineLayout();
 
-		void createDescriptor(const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews,
+		void createDescriptor();
+
+		void updateDesciptorSets(const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews,
 			const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews);
+
 
 		void createPipeline();
 

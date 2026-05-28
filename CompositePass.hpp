@@ -13,7 +13,8 @@ namespace doro {
 		void init(VkDevice dev,VkPhysicalDevice phyDev, VkExtent2D ext, VkFormat swapchainFormat, int MAX_FRAMES_IN_FLIGHT,
 			const std::vector<VkImageView>& swapchainImageViews, 
 			const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView);
-		void resize(VkExtent2D newExtent, const std::vector<VkImageView>& swapchainImageViews);
+		void resize(VkExtent2D newExtent, const std::vector<VkImageView>& swapchainImageViews, 
+			const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView);
 		void record(VkCommandBuffer cmd,uint32_t imageIndex, uint32_t currFrame);
 		void clean() override;
 
@@ -28,7 +29,9 @@ namespace doro {
 
 		void createDescriptorSetPool();
 
-		void createDescriptorSet(const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView);
+		void createDescriptorSet();
+
+		void updateDescriptor(const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView);
 		
 		void createPipelineLayout();
 		

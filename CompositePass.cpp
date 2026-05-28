@@ -16,11 +16,13 @@ namespace doro {
 		createSampler();
 		createDescriptorSetLayout();
 		createDescriptorSetPool();
-		createDescriptorSet(directLightViews, indirectLightViews);
+		createDescriptorSet();
+		updateDescriptor(directLightViews, indirectLightViews);
 		createPipelineLayout();
 		createPipeline();
 	};
-	void CompositePass::resize(VkExtent2D newExtent, const std::vector<VkImageView>& swapchainImageViews) {
+	void CompositePass::resize(VkExtent2D newExtent, const std::vector<VkImageView>& swapchainImageViews, 
+		const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView) {
 		extent = newExtent;
 
 		for (auto& it : frameBuffers) {
@@ -28,6 +30,7 @@ namespace doro {
 		}
 		frameBuffers.clear();
 		createFramebuffers(swapchainImageViews);
+		updateDescriptor(directLightView, indirectLightView);
 	};
 	void CompositePass::record(VkCommandBuffer cmd, uint32_t imageIndex, uint32_t currFrame) {
 		VkRenderPassBeginInfo beginInfo{};
@@ -202,7 +205,7 @@ namespace doro {
 			throw std::runtime_error("创建合成描述符池失败");
 		}
 	};
-	void CompositePass::createDescriptorSet(const std::vector<VkImageView>& directLightViews, const std::vector<VkImageView>& indirectLightViews) {
+	void CompositePass::createDescriptorSet() {
 		descriptorSet.resize(MAX_FRAMES_IN_FLIGHT);
 		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
 			VkDescriptorSetAllocateInfo allocInfo{};
@@ -214,7 +217,11 @@ namespace doro {
 			if (vkAllocateDescriptorSets(device, &allocInfo, &descriptorSet[i]) != VK_SUCCESS) {
 				throw std::runtime_error("创建描述符集失败");
 			}
-
+		}
+		
+	};
+	void CompositePass::updateDescriptor(const std::vector<VkImageView>& directLightViews, const std::vector<VkImageView>& indirectLightViews) {
+		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
 			// 准备图像信息
 			VkDescriptorImageInfo directLightInfo{};
 			directLightInfo.imageView = directLightViews[i];
@@ -245,7 +252,6 @@ namespace doro {
 
 			vkUpdateDescriptorSets(device, static_cast<uint32_t>(writes.size()), writes.data(), 0, nullptr);
 		}
-		
 	};
 	void CompositePass::createPipelineLayout() {
 		VkPipelineLayoutCreateInfo layoutInfo{};

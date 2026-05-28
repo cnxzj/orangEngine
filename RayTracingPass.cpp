@@ -25,12 +25,19 @@ namespace doro {
 		createSampler();
 		createDescriptorSetLayout();
 		createDescriptorPool();
-		createDescriptorSet(positionViews,normalViews, albedoViews, materialViews, tlas, cameraBuffers);
+		createDescriptorSet();
+		updateDescriptorSet(positionViews, normalViews, albedoViews, materialViews, tlas, cameraBuffers);
 		createPipelineLayout();
 		createPipeline();
 		createShaderBindingTable();
 	}
-	void RayTracingPass::resize(VkExtent2D newExtent) {
+	void RayTracingPass::resize(VkExtent2D newExtent,
+		const std::vector<VkImageView>& positionViews,
+		const std::vector<VkImageView>& normalViews,
+		const std::vector<VkImageView>& albedoViews,
+		const std::vector<VkImageView>& materialViews,
+		VkAccelerationStructureKHR tlas,
+		const std::vector<VkBuffer>& cameraBuffers) {
 		extent = newExtent;
 
 		for (auto& image : rayTracingImages) {
@@ -38,23 +45,7 @@ namespace doro {
 		}
 		rayTracingImages.clear();
 		createRayTracingImage();
-
-		// 更新描述符集中输出图像的绑定
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-			VkDescriptorImageInfo outputImageInfo{};
-			outputImageInfo.imageView = rayTracingImages[i]->getView();
-			outputImageInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
-
-			VkWriteDescriptorSet write{};
-			write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-			write.dstSet = descriptorSet[i];
-			write.dstBinding = 0;
-			write.descriptorCount = 1;
-			write.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-			write.pImageInfo = &outputImageInfo;
-
-			vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
-		}
+		updateDescriptorSet(positionViews, normalViews, albedoViews, materialViews, tlas, cameraBuffers);
 	};
 	void RayTracingPass::record(VkCommandBuffer cmd, uint32_t index) const {
 		// ===== 第 1 步：将输出图像布局从 UNDEFINED 转为 GENERAL =====
@@ -322,12 +313,7 @@ namespace doro {
 		poolInfo.maxSets = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
 		vkCreateDescriptorPool(device, &poolInfo, nullptr, &descriptorPool);
 	};
-	void RayTracingPass::createDescriptorSet(const std::vector<VkImageView>& positionViews,
-											 const std::vector<VkImageView>& normalViews,
-											 const std::vector<VkImageView>& albedoViews,
-											 const std::vector<VkImageView>& materialViews,
-											 VkAccelerationStructureKHR tlas,
-											 const std::vector<VkBuffer>& cameraBuffers)
+	void RayTracingPass::createDescriptorSet()
 	{
 		descriptorSet.resize(MAX_FRAMES_IN_FLIGHT);
 		for (uint32_t idx = 0; idx < MAX_FRAMES_IN_FLIGHT; idx++) {
@@ -338,7 +324,16 @@ namespace doro {
 			allocInfo.descriptorSetCount = 1;
 			allocInfo.pSetLayouts = &descriptorSetLayout;
 			vkAllocateDescriptorSets(device, &allocInfo, &descriptorSet[idx]);
-
+		}
+		
+	};
+	void RayTracingPass::updateDescriptorSet(const std::vector<VkImageView>& positionViews,
+		const std::vector<VkImageView>& normalViews,
+		const std::vector<VkImageView>& albedoViews,
+		const std::vector<VkImageView>& materialViews,
+		VkAccelerationStructureKHR tlas,
+		const std::vector<VkBuffer>& cameraBuffers) {
+		for (uint32_t idx = 0; idx < MAX_FRAMES_IN_FLIGHT; idx++) {
 			// 准备资源信息，用于稍后更新描述符集
 			// 输出存储图像
 			VkDescriptorImageInfo outputImageInfo{};
@@ -422,7 +417,6 @@ namespace doro {
 
 			vkUpdateDescriptorSets(device, static_cast<uint32_t>(writes.size()), writes.data(), 0, nullptr);
 		}
-		
 	};
 	void RayTracingPass::createPipelineLayout() {
 		VkPipelineLayoutCreateInfo pipelineLayoutInfo{};

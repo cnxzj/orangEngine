@@ -25,7 +25,11 @@ namespace doro {
 			vkDestroyFramebuffer(device, fb, nullptr);
 		}
 		frameBuffers.clear();
-
+		for (auto& im : depthImages) {
+			im.reset();
+		}
+		depthImages.clear();
+		createDepthImage();
 		createFramebuffers(swapchainImageViews);
 	};
 	void DepthPass::record(VkCommandBuffer cmd, uint32_t currFrame, const std::vector<GPUMesh>& meshes, const glm::mat4& MVP) const{

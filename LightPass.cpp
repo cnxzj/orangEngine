@@ -19,12 +19,15 @@ namespace doro {
 		createLightUBObuffer();
 		createDescriptorSetLayout();
 		createDescriptorPool();
-		createDescriptor(positionViews, normalViews, albedoViews, materialViews);
+		createDescriptor();
+		updateDesciptorSets(positionViews, normalViews, albedoViews, materialViews);
 		createPipelineLayout();
 		createPipeline();
 	};
 
-	void LightPass::resize(VkExtent2D newExtent,int new_max_frames_in_flight) {
+	void LightPass::resize(VkExtent2D newExtent,int new_max_frames_in_flight,
+		const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews,
+		const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews) {
 		for (auto& hdr : hdrImages) {
 			hdr.reset();
 		}
@@ -33,11 +36,12 @@ namespace doro {
 			vkDestroyFramebuffer(device, fb, nullptr);
 		}
 		framebuffers.clear();
-
+		
 		extent = newExtent;
 		MAX_FRAMES_IN_FLIGHT = new_max_frames_in_flight;
 		createLightImage();
 		createFramebuffers();
+		updateDesciptorSets(positionViews, normalViews, albedoViews, materialViews);
 	};
 
 	void LightPass::record(VkCommandBuffer cmd, uint32_t index) const {
@@ -258,8 +262,7 @@ namespace doro {
 			throw std::runtime_error("¥¥Ω®π‚’’√Ë ˆ∑˚ºØ≥ÿ ß∞‹");
 		}
 	};
-	void LightPass::createDescriptor(const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews,
-									 const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews) {
+	void LightPass::createDescriptor() {
 		descriptorSet.resize(MAX_FRAMES_IN_FLIGHT);
 		for (uint32_t idx = 0; idx < MAX_FRAMES_IN_FLIGHT; idx++) {
 			VkDescriptorSetAllocateInfo allocInfo{};
@@ -271,7 +274,11 @@ namespace doro {
 			if (res != VK_SUCCESS) {
 				throw std::runtime_error("¥¥Ω®π‚’’√Ë ˆ∑˚ºØ ß∞‹");
 			}
-
+		}
+	};
+	void LightPass::updateDesciptorSets(const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews,
+		const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews) {
+		for (uint32_t idx = 0; idx < MAX_FRAMES_IN_FLIGHT; idx++) {
 			VkDescriptorBufferInfo bufferInfo{};
 			bufferInfo.buffer = lightUboBuffers[idx]->getBuffer();
 			bufferInfo.offset = 0;
@@ -307,7 +314,6 @@ namespace doro {
 			vkUpdateDescriptorSets(device, 5, writes.data(), 0, nullptr);
 		}
 	};
-
 	void LightPass::createPipeline() {
 		vkShader vert = vkShader::fromFile("spv/light/lightVert.vs.spv", device);
 		vkShader frag = vkShader::fromFile("spv/light/lightFrag.frag.spv", device);

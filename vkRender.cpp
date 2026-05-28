@@ -106,10 +106,17 @@ namespace doro {
 	void vkRender::recreateSwapchain() {
 		vkDeviceWaitIdle(vk.getDevice());
 		vk.recreateSwapChain(sdlwindow);
+
 		depthPass.resize(vk.getSwapExtent(), vk.getSwapViews());
+
 		gbufferPass.resize(vk.getSwapExtent(),depthPass.getDepthImageViews(),vk.getMAX_FRAMES_IN_FLIGHT());
-		lightPass.resize(vk.getSwapExtent(), vk.getMAX_FRAMES_IN_FLIGHT());
-		rayTracingPass.resize(vk.getSwapExtent());
-		compositePass.resize(vk.getSwapExtent(), vk.getSwapViews());
+
+		lightPass.resize(vk.getSwapExtent(), vk.getMAX_FRAMES_IN_FLIGHT(), gbufferPass.getPositionImageViews(),
+			gbufferPass.getNormalImageViews(), gbufferPass.getAlbedoImageViews(), gbufferPass.getMaterialImageViews());
+
+		rayTracingPass.resize(vk.getSwapExtent(), gbufferPass.getPositionImageViews(), gbufferPass.getNormalImageViews(), gbufferPass.getAlbedoImageViews(),
+			gbufferPass.getMaterialImageViews(), rayManager->getTLAS(), camManager->getBuffers());
+
+		compositePass.resize(vk.getSwapExtent(), vk.getSwapViews(), lightPass.getHdrViews(), rayTracingPass.getOutputViews());
 	};
 }
