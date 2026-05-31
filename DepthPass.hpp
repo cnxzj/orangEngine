@@ -11,7 +11,7 @@ namespace doro {
 		 DepthPass() = default;
 		 ~DepthPass();
 
-		 void init(VkDevice device, VkPhysicalDevice physicalDevice, VkFormat swapchainImageFormat, VkExtent2D extent, int MAX_FRAMES_IN_FLIGHT,
+		 void init(VkDevice device, VkPhysicalDevice physicalDevice, VkFormat swapchainImageFormat, VkExtent2D extent, int MAX_FRAMES_IN_FLIGHT,VkSampleCountFlagBits msaa,
 			 const std::vector<VkImageView>& swapchainImageViews, vkCommand& command);
 
 		 void resize(VkExtent2D newExtent, const std::vector<VkImageView>& swapchainImageViews);
@@ -57,6 +57,8 @@ namespace doro {
 		VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
 
 		int MAX_FRAMES_IN_FLIGHT = 1;
+
+		VkSampleCountFlagBits MSAA = VK_SAMPLE_COUNT_4_BIT;
 	};
 }
 

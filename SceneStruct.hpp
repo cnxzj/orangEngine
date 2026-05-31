@@ -1,8 +1,4 @@
 #pragma once
-//弧度宏定义，确保glm库使用弧度为单位而不是度
-#define GLM_FORCE_RADIANS 
-//深度值范围宏定义，glm默认使用openGL的(-1,1)范围，vulkan使用(0,1)
-#define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include<glm\glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include<string>
@@ -41,6 +37,7 @@ namespace doro {
             attributeDescriptions[2].format = VK_FORMAT_R32G32_SFLOAT;
             attributeDescriptions[2].offset = offsetof(Vertex, texCoord);
 
+
             return attributeDescriptions;
         }
         bool operator==(const Vertex& other) const {
@@ -56,13 +53,15 @@ namespace doro {
     {
         std::string name;
 
-        glm::vec4 baseColorFactor = glm::vec4(1.0f);    //基础色因子，定义反射色
-        float metallicFactor = 1.0f;                    //金属度因子，定义材质的金属性
-        float roughnessFactor = 1.0f;                   //粗糙度因子，定义材质表面粗糙程度
+        glm::vec4 baseColorFactor = glm::vec4(0.5f);    //基础色因子，定义反射色
+        float metallicFactor = 0.0f;                    //金属度因子，定义材质的金属性
+        float roughnessFactor = 0.5f;                   //粗糙度因子，定义材质表面粗糙程度
 
         std::string baseColorTexture;                   //基础色纹理贴图
         std::string normalTexture;                      //法线贴图
         std::string metallicRoughnessTexture;           //金属、粗糙度贴图
+        std::string aoTexture;                          //ao反照率贴图
+        std::string emissiveTexture;                    //自发光纹理
     };
     struct Camera {
         //枚举类型: 透视、正交
@@ -75,11 +74,11 @@ namespace doro {
         float orthoHeight = 10.0f;
         // 视口裁剪
         float nearZ = 0.1f;                     //近裁剪距离
-        float farZ = 100.0f;                    //远裁剪距离
+        float farZ = 20.0f;                    //远裁剪距离
         // 位置与朝向
-        glm::vec3 position = glm::vec3(0, 0, 5);
-        glm::vec3 target = glm::vec3(0, 0, 0);
-        glm::vec3 up = glm::vec3(0, 1, 0);
+        glm::vec3 position = glm::vec3(0.0f, -5.0f, 0.0f); 
+        glm::vec3 target = glm::vec3(0.0f, 0.0f, 0.0f);
+        glm::vec3 up = glm::vec3(0.0f, 0.0f, 1.0f);  // 上方向改为 +Z
 
         //获取视图矩阵
         glm::mat4 getViewMatrix() const {
@@ -88,7 +87,7 @@ namespace doro {
         //获取投影矩阵
         glm::mat4 getProjectionMatrix() const {
             if (type == Type::Perspective) {
-                return glm::perspective(fovY, aspect, nearZ, farZ);
+                return glm::perspective(fovY, aspect, farZ, nearZ);
             }
             else {
                 float halfW = orthoWidth * 0.5f;
@@ -144,11 +143,20 @@ namespace doro {
         VkAccelerationStructureKHR as = VK_NULL_HANDLE;
         std::unique_ptr<vkBuffer> asBuffer{};
         VkDeviceAddress deviceAddress = 0;
+        int materialIndex = -1;
     };
     //顶层加速结构
     struct TlasEntry {
         VkAccelerationStructureKHR as = VK_NULL_HANDLE;
         std::unique_ptr<vkBuffer> buffer;   // 持有 TLAS 存储
         VkDeviceAddress deviceAddress = 0;
+    };
+    //材质结构体
+    struct alignas(16) GpuMaterial {
+        float baseColorR, baseColorG, baseColorB, baseColorA; // 16 字节
+        float metallicFactor;  // 4 字节
+        float roughnessFactor; // 4 字节
+        float padding1;        // 4 字节
+        float padding2;        // 4 字节
     };
 }

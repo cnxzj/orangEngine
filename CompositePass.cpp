@@ -6,23 +6,27 @@ namespace doro {
 	};
 	void CompositePass::init(VkDevice dev, VkPhysicalDevice phyDev, VkExtent2D ext, VkFormat swapchainFormat, int max_FRAMES_IN_FLIGHT,
 		const std::vector<VkImageView>& swapchainImageViews,
-		const std::vector<VkImageView>& directLightViews, const std::vector<VkImageView>& indirectLightViews) {
+		const std::vector<VkImageView>& directLightViews, const std::vector<VkImageView>& indirectLightViews,
+		const std::vector<VkImageView>& emissivleViews) {
 		device = dev;
 		physicalDevice = phyDev;
 		extent = ext;
 		MAX_FRAMES_IN_FLIGHT = max_FRAMES_IN_FLIGHT;
+
+		createRescueImage();
 		createRenderPass(swapchainFormat);
 		createFramebuffers(swapchainImageViews);
 		createSampler();
 		createDescriptorSetLayout();
 		createDescriptorSetPool();
 		createDescriptorSet();
-		updateDescriptor(directLightViews, indirectLightViews);
+		updateDescriptor(directLightViews, indirectLightViews,emissivleViews);
 		createPipelineLayout();
 		createPipeline();
 	};
 	void CompositePass::resize(VkExtent2D newExtent, const std::vector<VkImageView>& swapchainImageViews, 
-		const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView) {
+		const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView, 
+		const std::vector<VkImageView>& emissivleViews) {
 		extent = newExtent;
 
 		for (auto& it : frameBuffers) {
@@ -30,9 +34,26 @@ namespace doro {
 		}
 		frameBuffers.clear();
 		createFramebuffers(swapchainImageViews);
-		updateDescriptor(directLightView, indirectLightView);
+		updateDescriptor(directLightView, indirectLightView, emissivleViews);
 	};
 	void CompositePass::record(VkCommandBuffer cmd, uint32_t imageIndex, uint32_t currFrame) {
+		// 将救援图像布局转换为 GENERAL
+		VkImageMemoryBarrier barrier{};
+		barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+		barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+		barrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+		barrier.image = rescueImage->getImage();
+		barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+		barrier.subresourceRange.levelCount = 1;
+		barrier.subresourceRange.layerCount = 1;
+		barrier.srcAccessMask = 0;
+		barrier.dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+
+		vkCmdPipelineBarrier(cmd,
+			VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+			VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR,
+			0, 0, nullptr, 0, nullptr, 1, &barrier);
+		
 		VkRenderPassBeginInfo beginInfo{};
 		beginInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
 		beginInfo.renderPass = renderPass;
@@ -98,6 +119,19 @@ namespace doro {
 		sampler.reset();
 	}
 
+	void CompositePass::createRescueImage() {
+		ImageCreateInfo info{};
+		info.width = extent.width;
+		info.height = extent.height;
+		info.format = VK_FORMAT_R16G16B16A16_SFLOAT;
+		info.usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+		info.aspectFlags = VK_IMAGE_ASPECT_COLOR_BIT;
+		info.memoryProperties = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+		info.mipLevels = 1;
+		info.samples = VK_SAMPLE_COUNT_1_BIT;
+
+		rescueImage = std::make_unique<vkImage>(info, physicalDevice, device);
+	};
 	void CompositePass::createRenderPass(VkFormat swapchainFormat) {
 		VkAttachmentDescription colorAttachment{};
 		colorAttachment.format = swapchainFormat;
@@ -165,7 +199,7 @@ namespace doro {
 		sampler = std::make_unique<vkSampler>(samplerInfo, device);
 	};
 	void CompositePass::createDescriptorSetLayout() {
-		std::array<VkDescriptorSetLayoutBinding, 2> bindings{};
+		std::array<VkDescriptorSetLayoutBinding, 3> bindings{};
 
 		// binding 0：直接光照纹理
 		bindings[0].binding = 0;
@@ -179,35 +213,45 @@ namespace doro {
 		bindings[1].descriptorCount = 1;
 		bindings[1].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
+		//binding 2: GBuffer 自发光纹理
+
+		bindings[2].binding = 2;
+		bindings[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+		bindings[2].descriptorCount = 1;
+		bindings[2].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+
 		VkDescriptorSetLayoutCreateInfo layoutInfo{};
 		layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
 		layoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());
 		layoutInfo.pBindings = bindings.data();
 
-		VkResult res = vkCreateDescriptorSetLayout(device, &layoutInfo, nullptr, &descriptorSetLayout);
-		if (res != VK_SUCCESS) {
+		if (vkCreateDescriptorSetLayout(device, &layoutInfo, nullptr, &descriptorSetLayout) != VK_SUCCESS) {
 			throw std::runtime_error("创建合成描述符布局失败");
 		}
-	};
+	}
 	void CompositePass::createDescriptorSetPool() {
-		VkDescriptorPoolSize poolSize{};
-		poolSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-		poolSize.descriptorCount = static_cast<uint32_t>(2*MAX_FRAMES_IN_FLIGHT);
+		VkDescriptorPoolSize poolSizes{};
+
+		// 采样器：直接光照 + 间接光照 + 自发光= 3 个
+		poolSizes.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+		poolSizes.descriptorCount = 3 * MAX_FRAMES_IN_FLIGHT;
 
 		VkDescriptorPoolCreateInfo poolInfo{};
 		poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
 		poolInfo.poolSizeCount = 1;
-		poolInfo.pPoolSizes = &poolSize;
-		poolInfo.maxSets = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+		poolInfo.pPoolSizes = &poolSizes;
+		poolInfo.maxSets = MAX_FRAMES_IN_FLIGHT;
 
-		VkResult res = vkCreateDescriptorPool(device, &poolInfo, nullptr, &descriptorSetPool);
-		if (res != VK_SUCCESS) {
+		if (vkCreateDescriptorPool(device, &poolInfo, nullptr, &descriptorSetPool) != VK_SUCCESS) {
 			throw std::runtime_error("创建合成描述符池失败");
 		}
-	};
-	void CompositePass::createDescriptorSet() {
+	}
+	void CompositePass::createDescriptorSet()
+	{
 		descriptorSet.resize(MAX_FRAMES_IN_FLIGHT);
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+
+		for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); ++i) {
+			// 1. 分配描述符集
 			VkDescriptorSetAllocateInfo allocInfo{};
 			allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
 			allocInfo.descriptorPool = descriptorSetPool;
@@ -215,40 +259,41 @@ namespace doro {
 			allocInfo.pSetLayouts = &descriptorSetLayout;
 
 			if (vkAllocateDescriptorSets(device, &allocInfo, &descriptorSet[i]) != VK_SUCCESS) {
-				throw std::runtime_error("创建描述符集失败");
+				throw std::runtime_error("分配合成描述符集失败");
 			}
 		}
-		
-	};
-	void CompositePass::updateDescriptor(const std::vector<VkImageView>& directLightViews, const std::vector<VkImageView>& indirectLightViews) {
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-			// 准备图像信息
-			VkDescriptorImageInfo directLightInfo{};
-			directLightInfo.imageView = directLightViews[i];
-			directLightInfo.sampler = sampler->getSampler();
-			directLightInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+	}
+	void CompositePass::updateDescriptor( const std::vector<VkImageView>& directLightViews,
+		const std::vector<VkImageView>& indirectLightViews,
+		const std::vector<VkImageView>& emissivleViews) {
+		for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
+			// 准备图像信息（与之前相同，但增加 materialInfo）
+			VkDescriptorImageInfo directInfo{ sampler->getSampler(),directLightViews[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+			VkDescriptorImageInfo indirectInfo{  sampler->getSampler(), indirectLightViews[i],VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+			VkDescriptorImageInfo emissivleInfo{ sampler->getSampler(), emissivleViews[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
 
-			VkDescriptorImageInfo indirectLightInfo{};
-			indirectLightInfo.imageView = indirectLightViews[i];
-			indirectLightInfo.sampler = sampler->getSampler();
-			indirectLightInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-
-			// 更新描述符集
-			std::array<VkWriteDescriptorSet, 2> writes{};
+			std::array<VkWriteDescriptorSet, 3> writes{};
 
 			writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 			writes[0].dstSet = descriptorSet[i];
 			writes[0].dstBinding = 0;
 			writes[0].descriptorCount = 1;
 			writes[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-			writes[0].pImageInfo = &directLightInfo;
+			writes[0].pImageInfo = &directInfo;
 
 			writes[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 			writes[1].dstSet = descriptorSet[i];
 			writes[1].dstBinding = 1;
 			writes[1].descriptorCount = 1;
 			writes[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-			writes[1].pImageInfo = &indirectLightInfo;
+			writes[1].pImageInfo = &indirectInfo;
+
+			writes[2].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+			writes[2].dstSet = descriptorSet[i];
+			writes[2].dstBinding = 2;
+			writes[2].descriptorCount = 1;
+			writes[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+			writes[2].pImageInfo = &emissivleInfo;
 
 			vkUpdateDescriptorSets(device, static_cast<uint32_t>(writes.size()), writes.data(), 0, nullptr);
 		}

@@ -1,13 +1,14 @@
 #version 460
 #extension GL_EXT_ray_tracing : require
 
-// 接收光线有效载荷
-layout(location = 0) rayPayloadInEXT vec3 hitColor;
+struct Payload {
+    vec3 albedo;   // 当前像素的反照率（来自 RayGen）
+    vec3 color;    // 返回的颜色
+};
 
-// 命中属性：重心坐标和三角形索引
-hitAttributeEXT vec2 barycentrics;
+layout(location = 0) rayPayloadInEXT Payload payload;
 
 void main() {
-    // 暂时返回固定颜色：红色
-    hitColor = vec3(1.0, 0.0, 0.0);
+    // 命中点直接使用当前像素的反照率作为间接光照颜色
+    payload.color = payload.albedo;
 }

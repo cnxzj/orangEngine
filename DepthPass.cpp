@@ -5,11 +5,12 @@ namespace doro {
 		clean();
 	};
 
-	void DepthPass::init(VkDevice dev, VkPhysicalDevice physicalDev, VkFormat swapchainImageFormat, VkExtent2D ex, int max_FRAMES_IN_FLIGHT,
+	void DepthPass::init(VkDevice dev, VkPhysicalDevice physicalDev, VkFormat swapchainImageFormat, VkExtent2D ex, int max_FRAMES_IN_FLIGHT,VkSampleCountFlagBits msaa,
 		const std::vector<VkImageView>& swapchainImageViews, vkCommand& command) {
 		device = dev;
 		physicalDevice = physicalDev;
 		extent = ex;
+		MSAA = msaa;
 		depthFormat = findDepthFormat(physicalDev);
 		MAX_FRAMES_IN_FLIGHT = max_FRAMES_IN_FLIGHT;
 		createDepthImage();
@@ -40,7 +41,7 @@ namespace doro {
 		beginInfo.renderArea = { {0, 0}, extent };
 
 		VkClearValue clearValue{};
-		clearValue.depthStencil = { 1.0f, 0 };  // 深度初始化为 1.0
+		clearValue.depthStencil = { 0.0f, 0 };  // 深度初始化为 0.0
 		beginInfo.clearValueCount = 1;
 		beginInfo.pClearValues = &clearValue;
 
@@ -105,17 +106,17 @@ namespace doro {
 		info.format = depthFormat;
 		info.aspectFlags = VK_IMAGE_ASPECT_DEPTH_BIT;
 		info.memoryProperties = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-		info.samples = VK_SAMPLE_COUNT_1_BIT;
+		info.samples = MSAA;
 		info.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 			depthImages[i] = std::make_unique<vkImage>(info, physicalDevice, device);
 		}
 	};
 	void DepthPass::createRenderPass(VkFormat swapchainImageFormat) {
 		VkAttachmentDescription depthAttachment{};
 		depthAttachment.format = depthFormat;
-		depthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+		depthAttachment.samples = MSAA;
 		depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
 		depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
 		depthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
@@ -228,13 +229,14 @@ namespace doro {
 		VkPipelineMultisampleStateCreateInfo multisampling{};
 		multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
 		multisampling.sampleShadingEnable = VK_FALSE;
-		multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+		multisampling.rasterizationSamples = MSAA;
+		multisampling.minSampleShading = 1.0f;
 
 		VkPipelineDepthStencilStateCreateInfo depthStencil{};
 		depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
 		depthStencil.depthTestEnable = VK_TRUE;
 		depthStencil.depthWriteEnable = VK_TRUE;
-		depthStencil.depthCompareOp = VK_COMPARE_OP_LESS;
+		depthStencil.depthCompareOp = VK_COMPARE_OP_GREATER_OR_EQUAL;
 		depthStencil.depthBoundsTestEnable = VK_FALSE;
 		depthStencil.stencilTestEnable = VK_FALSE;
 		depthStencil.minDepthBounds = 0.0f;
@@ -256,17 +258,23 @@ namespace doro {
 			throw std::runtime_error("创建深度管线布局失败");
 		}
 
+		VkPipelineColorBlendAttachmentState colorBlendAttachment{};
+		VkPipelineColorBlendStateCreateInfo colorBlendState{};
+		colorBlendState.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+		colorBlendState.attachmentCount = 0;  // 没有颜色附件
+		colorBlendState.pAttachments = nullptr;
+
 		VkGraphicsPipelineCreateInfo pipelineCreateInfo{};
 		pipelineCreateInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
 		pipelineCreateInfo.stageCount = 2;
 		pipelineCreateInfo.pStages = shaderStages;
 		pipelineCreateInfo.pVertexInputState = &vertexInput;
 		pipelineCreateInfo.pInputAssemblyState = &inputAssembly;
-		pipelineCreateInfo.pInputAssemblyState = &inputAssembly;
 		pipelineCreateInfo.pViewportState = &viewportState;
 		pipelineCreateInfo.pRasterizationState = &rasterizer;
 		pipelineCreateInfo.pMultisampleState = &multisampling;
 		pipelineCreateInfo.pDepthStencilState = &depthStencil;
+		pipelineCreateInfo.pColorBlendState = &colorBlendState;
 		pipelineCreateInfo.pDynamicState = &dynamicCreateInfo;
 		pipelineCreateInfo.layout = pipelineLayout;
 		pipelineCreateInfo.renderPass = renderPass;

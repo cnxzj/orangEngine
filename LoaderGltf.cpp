@@ -92,6 +92,8 @@ namespace doro {
                 glm::make_vec4(mat.pbr_metallic_roughness.base_color_factor);
             material.metallicFactor = mat.pbr_metallic_roughness.metallic_factor;
             material.roughnessFactor = mat.pbr_metallic_roughness.roughness_factor;
+            material.aoTexture = mat.occlusion_texture.texture->image->uri;
+            material.emissiveTexture = mat.emissive_texture.texture->image->uri;
             scene.materials.push_back(std::move(material));
         }
 

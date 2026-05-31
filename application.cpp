@@ -25,7 +25,7 @@ namespace doro {
 			int w, h;
 			SDL_GetWindowSize(sdl.getWindow(), &w, &h);
 			if (w == 0 || h == 0)continue;
-
+			SDL_Delay(60);
 			try {
 				while (SDL_PollEvent(&event)) {
 					sdl.windowEvent(event, Runing);

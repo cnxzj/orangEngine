@@ -12,13 +12,17 @@ namespace doro {
 
 		void init(VkDevice dev,VkPhysicalDevice phyDev, VkExtent2D ext, VkFormat swapchainFormat, int MAX_FRAMES_IN_FLIGHT,
 			const std::vector<VkImageView>& swapchainImageViews, 
-			const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView);
+			const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView,
+			const std::vector<VkImageView>& emissivleViews);
 		void resize(VkExtent2D newExtent, const std::vector<VkImageView>& swapchainImageViews, 
-			const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView);
+			const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView, 
+			const std::vector<VkImageView>& emissivleViews);
 		void record(VkCommandBuffer cmd,uint32_t imageIndex, uint32_t currFrame);
 		void clean() override;
 
 	private:
+		void createRescueImage();
+
 		void createRenderPass(VkFormat swapchainFormat);
 
 		void createFramebuffers(const std::vector<VkImageView>& swapchainImageViews);
@@ -31,7 +35,10 @@ namespace doro {
 
 		void createDescriptorSet();
 
-		void updateDescriptor(const std::vector<VkImageView>& directLightView, const std::vector<VkImageView>& indirectLightView);
+		void updateDescriptor(
+			const std::vector<VkImageView>& directLightViews,
+			const std::vector<VkImageView>& indirectLightViews,
+			const std::vector<VkImageView>& emissivleViews);
 		
 		void createPipelineLayout();
 		
@@ -51,6 +58,7 @@ namespace doro {
 		VkDescriptorPool descriptorSetPool{};
 		std::vector<VkDescriptorSet> descriptorSet{};
 
+		std::unique_ptr<vkImage> rescueImage;
 		std::unique_ptr<vkSampler> sampler;
 
 		int MAX_FRAMES_IN_FLIGHT = 1;

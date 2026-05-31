@@ -17,6 +17,7 @@ namespace doro {
 		};
 
 		SDL_StopTextInput();
+		SDL_GL_SetSwapInterval(1);
 	}
 	
 	void sdlSystem::sdl_InitWindow(std::string title, uint32_t width, uint32_t height) {

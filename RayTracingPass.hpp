@@ -21,7 +21,8 @@ namespace doro {
 				   const std::vector<VkImageView>& albedoViews,
 				   const std::vector<VkImageView>& materialViews,
 				   VkAccelerationStructureKHR tlas,
-				   const std::vector<VkBuffer>& cameraBuffers);
+				   const std::vector<VkBuffer>& cameraBuffers,
+				   VkBuffer materialBuffers);
 
 		void resize(VkExtent2D newExtent, 
 			const std::vector<VkImageView>& positionViews,
@@ -29,7 +30,8 @@ namespace doro {
 			const std::vector<VkImageView>& albedoViews,
 			const std::vector<VkImageView>& materialViews,
 			VkAccelerationStructureKHR tlas,
-			const std::vector<VkBuffer>& cameraBuffers);
+			const std::vector<VkBuffer>& cameraBuffers,
+			VkBuffer materialBuffers);
 
 		void record(VkCommandBuffer cmd,uint32_t index) const;
 
@@ -39,7 +41,7 @@ namespace doro {
 		std::vector<VkImageView> getOutputViews() const {
 			std::vector<VkImageView> rayTracingImageViews;
 			rayTracingImageViews.reserve(MAX_FRAMES_IN_FLIGHT);
-			for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+			for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 				rayTracingImageViews.emplace_back(rayTracingImages[i]->getView());
 			}
 			return rayTracingImageViews;
@@ -68,7 +70,8 @@ namespace doro {
 			const std::vector<VkImageView>& albedoViews,
 			const std::vector<VkImageView>& materialViews,
 			VkAccelerationStructureKHR tlas,
-			const std::vector<VkBuffer>& cameraBuffers);
+			const std::vector<VkBuffer>& cameraBuffers,
+			VkBuffer materialBuffers);
 
 		// 创建光线追踪管线布局
 		void createPipelineLayout();

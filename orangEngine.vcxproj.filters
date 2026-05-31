@@ -218,14 +218,14 @@
     <None Include="spv\rayTracing\miss.rmiss">
       <Filter>外部资源文件\shaders\rayTracing</Filter>
     </None>
-    <None Include="spv\rayTracing\raygen.rgen">
-      <Filter>外部资源文件\shaders\rayTracing</Filter>
-    </None>
     <None Include="spv\composite\compositeFrag.frag">
       <Filter>外部资源文件\shaders\composite</Filter>
     </None>
     <None Include="spv\composite\compositeVert.vs">
       <Filter>外部资源文件\shaders\composite</Filter>
+    </None>
+    <None Include="spv\rayTracing\raygen.rgen">
+      <Filter>外部资源文件\shaders\rayTracing</Filter>
     </None>
   </ItemGroup>
 </Project>

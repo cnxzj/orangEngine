@@ -9,13 +9,14 @@ namespace doro {
 	RayTracingManager::~RayTracingManager() {
 		cleanup();
 	};
-	void RayTracingManager::build(vkCommand& cmd, const std::vector<GPUMesh>& meshes) {
+	void RayTracingManager::build(vkCommand& cmd, const std::vector<GPUMesh>& meshes, const std::vector<Material>& sceneMaterials) {
 		cleanup();
 
 		for (auto& mesh : meshes) {
 			blasEntrys.push_back(buildBlas(mesh,cmd));
 		}
 		tlasEntry = buildTlas(cmd);
+		buildMaterialBuffer(cmd, sceneMaterials);
 	};
 	void RayTracingManager::updateTLAS(vkCommand& cmd,const std::vector<glm::mat4>& newTransforms) {
 
@@ -137,6 +138,7 @@ namespace doro {
 		entry.asBuffer = std::move(asBuffer);
 		entry.deviceAddress = vkGetAccelerationStructureDeviceAddressKHR(
 			device, &deviceAddress);
+		entry.materialIndex = mesh.materialIndex;
 		return entry;
 	};
 	TlasEntry RayTracingManager::buildTlas(vkCommand& command) {
@@ -153,7 +155,7 @@ namespace doro {
 					inst.transform.matrix[r][c] = transforms[i][c][r]; //行列转换
 				}	
 			}
-			inst.instanceCustomIndex = static_cast<uint32_t>(i);
+			inst.instanceCustomIndex = static_cast<uint32_t>(blasEntrys[i].materialIndex);
 			inst.mask = 0xFF;
 			inst.instanceShaderBindingTableRecordOffset = 0; // 默认使用第一组 Hit Shader
 			inst.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
@@ -240,6 +242,26 @@ namespace doro {
 		entry.deviceAddress = vkGetAccelerationStructureDeviceAddressKHR(device, &addrInfo);
 
 		return entry;
+	};
+	void RayTracingManager::buildMaterialBuffer(vkCommand& cmd,const std::vector<Material>& sceneMaterials) {
+		materials.resize(sceneMaterials.size());
+		for (size_t i = 0; i < sceneMaterials.size(); ++i) {
+			materials[i].baseColorR = sceneMaterials[i].baseColorFactor.r;
+			materials[i].baseColorG = sceneMaterials[i].baseColorFactor.g;
+			materials[i].baseColorB = sceneMaterials[i].baseColorFactor.b;
+			materials[i].baseColorA = sceneMaterials[i].baseColorFactor.a;
+			materials[i].metallicFactor = sceneMaterials[i].metallicFactor;
+			materials[i].roughnessFactor = sceneMaterials[i].roughnessFactor;
+		}
+
+		// 创建并上传材质缓冲区
+		BufferCreateInfo matInfo{};
+		matInfo.size = materials.size() * sizeof(GpuMaterial);
+		matInfo.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+		matInfo.properties = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
+		materialBuffer = std::make_unique<vkBuffer>(matInfo, physicalDevice, device);
+		materialBuffer->upload(materials.data(), matInfo.size, cmd);
 	};
 	VkDeviceAddress RayTracingManager::getBufferDeviceAddress(VkBuffer buffer) {
 		VkBufferDeviceAddressInfo info{};

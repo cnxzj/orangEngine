@@ -18,15 +18,17 @@ namespace doro {
 
 		void record(VkCommandBuffer cmd,uint32_t index) const;
 
-		void clean();
+		void clean() override;
 
 		void updateLightUBO(glm::vec4 direction, glm::vec4 color, glm::vec4 cameraPos,uint32_t index);//参数分别是方向，颜色，强度,飞行帧索引
+
+		VkBuffer getLightBuffer(uint32_t index)const { return lightUboBuffers[index]->getBuffer(); };
 
 		VkImageView getHdrView(uint32_t index) const { return hdrImages[index]->getView(); };
 		std::vector<VkImageView> getHdrViews() const {
 			std::vector<VkImageView> HdrViews;
 			HdrViews.reserve(MAX_FRAMES_IN_FLIGHT);
-			for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+			for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 				HdrViews.emplace_back(hdrImages[i]->getView());
 			}
 			return HdrViews;

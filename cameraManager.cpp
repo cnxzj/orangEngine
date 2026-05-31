@@ -1,4 +1,5 @@
 #include "cameraManager.hpp"
+
 namespace doro {
 	cameraManager::cameraManager(VkPhysicalDevice physDevice, VkDevice dev,int max_frames_in_flight) 
 		: device(dev),physicalDevice(physDevice),MAX_FRAMES_IN_FLIGHT(max_frames_in_flight) {
@@ -30,6 +31,14 @@ namespace doro {
 
 		views[index] = cameras[index].getViewMatrix();
 		projs[index] = cameras[index].getProjectionMatrix();
+
+		// 正确反向 Z 修改（不要使用 *= -1.0f）
+		float c = projs[index][2][2]; // 原始值，例如 -1.001
+		float d = projs[index][3][2]; // 原始值，例如 -0.1001
+
+		projs[index][2][2] = -1.0f - c;   // 新 c' = -1 - c = 0.001
+		projs[index][3][2] = -d;          // 新 d' = -d = 0.1001
+
 		cameraPos[index] = glm::vec4(cameras[index].position, 1.0f);
 
 		std::vector<char> data(sizeof(glm::mat4) * 2 + sizeof(glm::vec4));

@@ -20,6 +20,7 @@ namespace doro {
         imageInfo.samples = info.samples;
         imageInfo.flags = 0; // 无额外标志
 
+
         if (vkCreateImage(device, &imageInfo, nullptr, &Image) != VK_SUCCESS) {
             throw std::runtime_error("创建图像失败");
         }
@@ -233,13 +234,13 @@ namespace doro {
             VkImageBlit blit{};
             blit.srcOffsets[0] = { 0,0,0 };
             blit.srcOffsets[1] = { mipWidth,mipHeight,1 };
-            blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+            blit.srcSubresource.aspectMask = aspectFlags;
             blit.srcSubresource.mipLevel = i - 1;
             blit.srcSubresource.baseArrayLayer = 0;
             blit.srcSubresource.layerCount = 1;
             blit.dstOffsets[0] = { 0, 0, 0 };
             blit.dstOffsets[1] = { mipWidth > 1 ? mipWidth / 2 : 1, mipHeight > 1 ? mipHeight / 2 : 1, 1 };
-            blit.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+            blit.dstSubresource.aspectMask = aspectFlags;
             blit.dstSubresource.mipLevel = i;
             blit.dstSubresource.baseArrayLayer = 0;
             blit.dstSubresource.layerCount = 1;
@@ -286,7 +287,7 @@ namespace doro {
         viewInfo.format = format;
         viewInfo.subresourceRange.aspectMask = aspectFlags;
         viewInfo.subresourceRange.baseMipLevel = 0;
-        viewInfo.subresourceRange.levelCount = mipLevels;
+        viewInfo.subresourceRange.levelCount = VK_REMAINING_MIP_LEVELS;
         viewInfo.subresourceRange.baseArrayLayer = 0;
         viewInfo.subresourceRange.layerCount = 1;
 

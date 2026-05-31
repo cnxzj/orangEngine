@@ -1,54 +1,86 @@
 #version 460
 #extension GL_EXT_ray_tracing : require
 
-// 输入：屏幕像素坐标
-layout(location = 0) rayPayloadEXT vec3 hitColor;
+struct Payload {
+    vec3 albedo;   // 当前像素的反照率
+    vec3 color;    // 命中或未命中返回的颜色
+};
 
-// 输出：存储图像，用于写入最终颜色
+layout(location = 0) rayPayloadEXT Payload payload;
+
 layout(binding = 0, rgba16f) uniform image2D outputImage;
 
-// 相机数据
 layout(binding = 1) uniform CameraUBO {
     mat4 viewInverse;
     mat4 projInverse;
     vec4 cameraPos;
 } camera;
 
-// GBuffer 纹理（先声明，暂不使用）
 layout(binding = 2) uniform sampler2D positionSampler;
 layout(binding = 3) uniform sampler2D normalSampler;
+layout(binding = 5) uniform sampler2D albedoSampler;   // 需要确保此纹理已绑定
 
-// 顶层加速结构
 layout(binding = 4) uniform accelerationStructureEXT tlas;
 
+// 随机数（同上）
+uint seed = 0;
+float rng() {
+    seed = seed * 747796405u + 2891336453u;
+    uint word = ((seed >> ((seed >> 28u) + 4u)) ^ seed) * 277803737u;
+    return float((word >> 22u) ^ word) / 4294967295.0;
+}
+
+vec3 randomDirectionInHemisphere(vec3 normal) {
+    float u = rng();
+    float v = rng();
+    float phi = 2.0 * 3.14159265 * u;
+    float cosTheta = sqrt(1.0 - v);
+    float sinTheta = sqrt(v);
+    vec3 tangent = abs(normal.x) > 0.99 ? vec3(0,1,0) : vec3(1,0,0);
+    vec3 bitangent = normalize(cross(normal, tangent));
+    tangent = cross(bitangent, normal);
+    return normalize(
+        tangent * (sinTheta * cos(phi)) +
+        bitangent * (sinTheta * sin(phi)) +
+        normal * cosTheta
+    );
+}
+
 void main() {
-    // 获取当前像素坐标
-    ivec2 pixelCoord = ivec2(gl_LaunchIDEXT.xy);
-    vec2 uv = (vec2(pixelCoord) + 0.5) / vec2(gl_LaunchSizeEXT.xy);
+    ivec2 pixel = ivec2(gl_LaunchIDEXT.xy);
+    vec2 uv = (vec2(pixel) + 0.5) / vec2(gl_LaunchSizeEXT.xy);
 
-    // 从 GBuffer 读取世界空间位置（暂不发射光线，先用固定视线测试）
     vec3 worldPos = texture(positionSampler, uv).rgb;
-    vec3 worldNormal = texture(normalSampler, uv).rgb * 2.0 - 1.0;
+    vec3 N = normalize(texture(normalSampler, uv).rgb * 2.0 - 1.0);
 
-    // 如果当前位置没有几何体（GBuffer 位置为 0），则直接输出天空色
+    // 背景：直接写黑色，不发射光线
     if (length(worldPos) < 0.001) {
-        imageStore(outputImage, pixelCoord, vec4(0.0, 0.0, 0.0, 1.0));
+        imageStore(outputImage, pixel, vec4(0.0));
         return;
     }
 
-    // 构造一条从相机到世界空间的视线方向
-    vec3 rayOrigin = camera.cameraPos.xyz;
-    vec3 rayDir = normalize(worldPos - rayOrigin);
+    vec3 albedo = texture(albedoSampler, uv).rgb;   // 当前像素的反照率
 
-    // 设置光线参数
+    vec3 rayOrigin = worldPos + N * 0.01;
     uint rayFlags = gl_RayFlagsOpaqueEXT;
-    uint cullMask = 0xFF;
     float tMin = 0.001;
     float tMax = 10000.0;
 
-    // 发射光线
-    traceRayEXT(tlas, rayFlags, cullMask, 0, 0, 0, rayOrigin, tMin, rayDir, tMax, 0);
+    const int NUM_SAMPLES = 4;
+    vec3 totalIndirect = vec3(0.0);
 
-    // hitColor 由命中着色器写入
-    imageStore(outputImage, pixelCoord, vec4(hitColor, 1.0));
+    for (int i = 0; i < NUM_SAMPLES; ++i) {
+        Payload pay;
+        pay.albedo = albedo;
+        pay.color = vec3(0.0);
+        payload = pay;
+
+        vec3 rayDir = randomDirectionInHemisphere(N);
+        traceRayEXT(tlas, rayFlags, 0xFF, 0, 0, 0, rayOrigin, tMin, rayDir, tMax, 0);
+
+        totalIndirect += payload.color;
+    }
+
+    vec3 indirect = totalIndirect / float(NUM_SAMPLES);
+    imageStore(outputImage, pixel, vec4(indirect, 1.0));
 }

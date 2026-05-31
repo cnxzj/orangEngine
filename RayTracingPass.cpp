@@ -16,7 +16,8 @@ namespace doro {
 		const std::vector<VkImageView>& albedoViews,
 		const std::vector<VkImageView>& materialViews,
 		VkAccelerationStructureKHR tlas,
-		const std::vector<VkBuffer>& cameraBuffers){
+		const std::vector<VkBuffer>& cameraBuffers,
+		VkBuffer materialBuffers){
 		device = dev;
 		phyDevice = physicalDevice;
 		extent = et;
@@ -26,7 +27,7 @@ namespace doro {
 		createDescriptorSetLayout();
 		createDescriptorPool();
 		createDescriptorSet();
-		updateDescriptorSet(positionViews, normalViews, albedoViews, materialViews, tlas, cameraBuffers);
+		updateDescriptorSet(positionViews, normalViews, albedoViews, materialViews, tlas, cameraBuffers,materialBuffers);
 		createPipelineLayout();
 		createPipeline();
 		createShaderBindingTable();
@@ -37,7 +38,8 @@ namespace doro {
 		const std::vector<VkImageView>& albedoViews,
 		const std::vector<VkImageView>& materialViews,
 		VkAccelerationStructureKHR tlas,
-		const std::vector<VkBuffer>& cameraBuffers) {
+		const std::vector<VkBuffer>& cameraBuffers,
+		VkBuffer materialBuffers) {
 		extent = newExtent;
 
 		for (auto& image : rayTracingImages) {
@@ -45,7 +47,7 @@ namespace doro {
 		}
 		rayTracingImages.clear();
 		createRayTracingImage();
-		updateDescriptorSet(positionViews, normalViews, albedoViews, materialViews, tlas, cameraBuffers);
+		updateDescriptorSet(positionViews, normalViews, albedoViews, materialViews, tlas, cameraBuffers,materialBuffers);
 	};
 	void RayTracingPass::record(VkCommandBuffer cmd, uint32_t index) const {
 		// ===== 第 1 步：将输出图像布局从 UNDEFINED 转为 GENERAL =====
@@ -137,12 +139,12 @@ namespace doro {
 			vkDestroyDescriptorPool(device, descriptorPool, nullptr);
 			descriptorPool = VK_NULL_HANDLE;
 		}
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 			descriptorSet[i] = VK_NULL_HANDLE;
 		}
 		sbtBuffer.reset();
 		sampler.reset();
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 			rayTracingImages[i].reset();
 		}
 		rayTracingImages.clear();
@@ -160,7 +162,7 @@ namespace doro {
 		imageInfo.memoryProperties = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
 		rayTracingImages.resize(MAX_FRAMES_IN_FLIGHT);
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 			rayTracingImages[i] = std::make_unique<vkImage>(imageInfo, phyDevice, device);
 		}
 	};
@@ -244,12 +246,14 @@ namespace doro {
 		callableRegion.deviceAddress = 0;
 	};	
 	void RayTracingPass::createDescriptorSetLayout() {
-		std::array<VkDescriptorSetLayoutBinding, 7> bindings{};
+		std::array<VkDescriptorSetLayoutBinding, 8> bindings{};
 		// binding 0：输出存储图像
 		bindings[0].binding = 0;
 		bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
 		bindings[0].descriptorCount = 1;
-		bindings[0].stageFlags = VK_SHADER_STAGE_RAYGEN_BIT_KHR;
+		bindings[0].stageFlags =  VK_SHADER_STAGE_RAYGEN_BIT_KHR
+								| VK_SHADER_STAGE_MISS_BIT_KHR
+								| VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
 
 		// binding 1：相机 UBO
 		bindings[1].binding = 1;
@@ -287,6 +291,12 @@ namespace doro {
 		bindings[6].descriptorCount = 1;
 		bindings[6].stageFlags = VK_SHADER_STAGE_RAYGEN_BIT_KHR;
 
+		// binding 7：材质缓冲区（存储缓冲区，在命中着色器中访问）
+		bindings[7].binding = 7;
+		bindings[7].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+		bindings[7].descriptorCount = 1;
+		bindings[7].stageFlags = VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+
 		//创建描述符布局
 		VkDescriptorSetLayoutCreateInfo layoutInfo{};
 		layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
@@ -296,7 +306,7 @@ namespace doro {
 	};
 	void RayTracingPass::createDescriptorPool() {
 		//创建描述符池
-		std::array<VkDescriptorPoolSize, 4> poolSizes{};
+		std::array<VkDescriptorPoolSize, 5> poolSizes{};
 		poolSizes[0].type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
 		poolSizes[0].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
 		poolSizes[1].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -305,6 +315,8 @@ namespace doro {
 		poolSizes[2].descriptorCount = static_cast<uint32_t>(4 * MAX_FRAMES_IN_FLIGHT);
 		poolSizes[3].type = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
 		poolSizes[3].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
+		poolSizes[4].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+		poolSizes[4].descriptorCount = static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT);
 
 		VkDescriptorPoolCreateInfo poolInfo{};
 		poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -316,7 +328,7 @@ namespace doro {
 	void RayTracingPass::createDescriptorSet()
 	{
 		descriptorSet.resize(MAX_FRAMES_IN_FLIGHT);
-		for (uint32_t idx = 0; idx < MAX_FRAMES_IN_FLIGHT; idx++) {
+		for (uint32_t idx = 0; idx < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); idx++) {
 			// 分配描述符集
 			VkDescriptorSetAllocateInfo allocInfo{};
 			allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
@@ -332,9 +344,10 @@ namespace doro {
 		const std::vector<VkImageView>& albedoViews,
 		const std::vector<VkImageView>& materialViews,
 		VkAccelerationStructureKHR tlas,
-		const std::vector<VkBuffer>& cameraBuffers) {
-		for (uint32_t idx = 0; idx < MAX_FRAMES_IN_FLIGHT; idx++) {
-			// 准备资源信息，用于稍后更新描述符集
+		const std::vector<VkBuffer>& cameraBuffers,
+		VkBuffer materialBuffers) {
+		for (uint32_t idx = 0; idx < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); idx++) {
+			// 准备资源信息，用于更新描述符集
 			// 输出存储图像
 			VkDescriptorImageInfo outputImageInfo{};
 			outputImageInfo.imageView = rayTracingImages[idx]->getView();
@@ -363,8 +376,14 @@ namespace doro {
 			asInfo.accelerationStructureCount = 1;
 			asInfo.pAccelerationStructures = &tlas;
 
+			// 材质缓冲区
+			VkDescriptorBufferInfo materialBufferInfo{};
+			materialBufferInfo.buffer = materialBuffers;
+			materialBufferInfo.offset = 0;
+			materialBufferInfo.range = VK_WHOLE_SIZE;
+
 			//更新描述符集
-			std::array<VkWriteDescriptorSet, 7> writes{};
+			std::array<VkWriteDescriptorSet, 8> writes{};
 
 			writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 			writes[0].dstSet = descriptorSet[idx];
@@ -414,6 +433,13 @@ namespace doro {
 			writes[6].descriptorCount = 1;
 			writes[6].descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
 			writes[6].pNext = &asInfo;
+
+			writes[7].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+			writes[7].dstSet = descriptorSet[idx];
+			writes[7].dstBinding = 7;
+			writes[7].descriptorCount = 1;
+			writes[7].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+			writes[7].pBufferInfo = &materialBufferInfo;
 
 			vkUpdateDescriptorSets(device, static_cast<uint32_t>(writes.size()), writes.data(), 0, nullptr);
 		}

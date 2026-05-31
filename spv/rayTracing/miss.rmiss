@@ -1,10 +1,14 @@
 #version 460
 #extension GL_EXT_ray_tracing : require
 
-// 接收光线有效载荷
-layout(location = 0) rayPayloadInEXT vec3 hitColor;
+struct Payload {
+    vec3 albedo;
+    vec3 color;
+};
+
+layout(location = 0) rayPayloadInEXT Payload payload;
 
 void main() {
-    // 未命中时返回天空色
-    hitColor = vec3(0.2, 0.4, 0.8);
+    // 未命中时，返回当前像素反照率的 30%，模拟微弱的环境反射
+    payload.color = payload.albedo * 0.3;
 }

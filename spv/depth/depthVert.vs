@@ -8,5 +8,6 @@ layout(push_constant) uniform PushConstants{
 }pc;
 
 void main(){
-	gl_Position = pc.mvp * vec4(inPosition,1.0);
+	gl_Position = pc.mvp * vec4(inPosition, 1.0);
+   // gl_Position.z = 0.5;  // 强制写入深度 0.5
 }

@@ -15,7 +15,7 @@ namespace doro {
 		std::vector<VkBuffer> getBuffers() const { 
 			std::vector<VkBuffer> cameraBuffer;
 			cameraBuffer.reserve(MAX_FRAMES_IN_FLIGHT);
-			for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+			for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 				cameraBuffer.emplace_back(cameraBuffers[i]->getBuffer());
 			}
 			return cameraBuffer; 

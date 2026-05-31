@@ -12,11 +12,14 @@ namespace doro {
 		physicalDevice = phyDevice;
 		extent = ext;
 		MAX_FRAMES_IN_FLIGHT = max_frames_in_flight;
+
 		createLightImage();
 		createLightSampler();
+		createLightUBObuffer();
+
 		createRenderPass();
 		createFramebuffers();
-		createLightUBObuffer();
+		
 		createDescriptorSetLayout();
 		createDescriptorPool();
 		createDescriptor();
@@ -39,6 +42,7 @@ namespace doro {
 		
 		extent = newExtent;
 		MAX_FRAMES_IN_FLIGHT = new_max_frames_in_flight;
+
 		createLightImage();
 		createFramebuffers();
 		updateDesciptorSets(positionViews, normalViews, albedoViews, materialViews);
@@ -46,8 +50,8 @@ namespace doro {
 
 	void LightPass::record(VkCommandBuffer cmd, uint32_t index) const {
 		VkClearValue clearVale{};
-		clearVale.color = { 0.0f, 0.0f, 0.0f, 0.0f };
-		clearVale.depthStencil = { 1.0f, 0 };
+		clearVale.color = { {0.0f, 0.0f, 1.0f, 0.0f} };
+		clearVale.depthStencil = { 0.0f, 0 };
 
 		VkRenderPassBeginInfo beginInfo{};
 		beginInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -99,7 +103,7 @@ namespace doro {
 			LightRenderPass = VK_NULL_HANDLE;
 		}
 
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 			if (framebuffers[i] != VK_NULL_HANDLE) {
 				vkDestroyFramebuffer(device, framebuffers[i], nullptr);
 				framebuffers[i] = VK_NULL_HANDLE;
@@ -132,7 +136,7 @@ namespace doro {
 		lightImageInfo.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 
 		hdrImages.resize(MAX_FRAMES_IN_FLIGHT);
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 			hdrImages[i] = std::make_unique<vkImage>(lightImageInfo, physicalDevice, device);
 		}	
 	};
@@ -184,7 +188,7 @@ namespace doro {
 
 	void LightPass::createFramebuffers() {
 		framebuffers.resize(MAX_FRAMES_IN_FLIGHT);
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 			VkImageView attachmentFrameBuffer = hdrImages[i]->getView();
 
 			VkFramebufferCreateInfo framebufferInfo{};
@@ -204,7 +208,7 @@ namespace doro {
 	};
 	void LightPass::createLightUBObuffer() {
 		lightUboBuffers.resize(MAX_FRAMES_IN_FLIGHT);
-		for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		for (uint32_t i = 0; i < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); i++) {
 			BufferCreateInfo uboInfo{};
 			uboInfo.size = sizeof(glm::vec4) * 3;
 			uboInfo.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
@@ -264,7 +268,7 @@ namespace doro {
 	};
 	void LightPass::createDescriptor() {
 		descriptorSet.resize(MAX_FRAMES_IN_FLIGHT);
-		for (uint32_t idx = 0; idx < MAX_FRAMES_IN_FLIGHT; idx++) {
+		for (uint32_t idx = 0; idx < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); idx++) {
 			VkDescriptorSetAllocateInfo allocInfo{};
 			allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
 			allocInfo.descriptorPool = descriptorPool;
@@ -278,7 +282,7 @@ namespace doro {
 	};
 	void LightPass::updateDesciptorSets(const std::vector<VkImageView>& positionViews, const std::vector<VkImageView>& normalViews,
 		const std::vector<VkImageView>& albedoViews, const std::vector<VkImageView>& materialViews) {
-		for (uint32_t idx = 0; idx < MAX_FRAMES_IN_FLIGHT; idx++) {
+		for (uint32_t idx = 0; idx < static_cast<uint32_t>(MAX_FRAMES_IN_FLIGHT); idx++) {
 			VkDescriptorBufferInfo bufferInfo{};
 			bufferInfo.buffer = lightUboBuffers[idx]->getBuffer();
 			bufferInfo.offset = 0;
@@ -351,7 +355,7 @@ namespace doro {
 		rasterizer.depthClampEnable = VK_FALSE;
 		rasterizer.rasterizerDiscardEnable = VK_FALSE;
 		rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
-		rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;        // ÌÞ³ý±³Ãæ
+		rasterizer.cullMode = VK_CULL_MODE_NONE;        
 		rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE; 
 		rasterizer.lineWidth = 1.0f;
 
@@ -369,7 +373,8 @@ namespace doro {
 
 		VkPipelineColorBlendAttachmentState colorBlendAttachment{};
 		colorBlendAttachment.blendEnable = VK_FALSE;
-		colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT |
+		colorBlendAttachment.colorWriteMask = 
+			VK_COLOR_COMPONENT_R_BIT |
 			VK_COLOR_COMPONENT_G_BIT |
 			VK_COLOR_COMPONENT_B_BIT |
 			VK_COLOR_COMPONENT_A_BIT;

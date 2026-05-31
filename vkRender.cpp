@@ -36,20 +36,22 @@ namespace doro {
 		std::vector<glm::mat4> transforms;
 		for (const auto& r : renderables) {transforms.push_back(r.worldMatrix);}
 		rayManager = std::make_unique<RayTracingManager>(vk.getPhysicalDevice(), vk.getDevice(), transforms);
-		rayManager->build(vkCmd, gpuManager->getGPUMeshes());
+		rayManager->build(vkCmd, gpuManager->getGPUMeshes(),scene->materials);
 
-		depthPass.init(vk.getDevice(), vk.getPhysicalDevice(), vk.getSwapFormat(), vk.getSwapExtent(),vk.getMAX_FRAMES_IN_FLIGHT(), vk.getSwapViews(), vkCmd);
+		depthPass.init(vk.getDevice(), vk.getPhysicalDevice(), vk.getSwapFormat(), vk.getSwapExtent(),vk.getMAX_FRAMES_IN_FLIGHT(), vk.getMSAASamples(), vk.getSwapViews(), vkCmd);
 
-		gbufferPass.init(vk.getDevice(), vk.getPhysicalDevice(), depthPass.getDepthFormat(), vk.getSwapExtent(), depthPass.getDepthImageViews(),vk.getMAX_FRAMES_IN_FLIGHT());
+		gbufferPass.init(vk.getDevice(), vk.getPhysicalDevice(), depthPass.getDepthFormat(), vk.getSwapExtent(), depthPass.getDepthImageViews(),vk.getMAX_FRAMES_IN_FLIGHT(),vkCmd, vk.getMSAASamples());
 
 		lightPass.init(vk.getDevice(), vk.getPhysicalDevice(), vk.getSwapExtent(),vk.getMAX_FRAMES_IN_FLIGHT(), gbufferPass.getPositionImageViews(),
 						gbufferPass.getNormalImageViews(),gbufferPass.getAlbedoImageViews(),gbufferPass.getMaterialImageViews());
 
 		rayTracingPass.init(vk.getDevice(), vk.getPhysicalDevice(), vk.getSwapExtent(), vk.getMAX_FRAMES_IN_FLIGHT(), 
 							gbufferPass.getPositionImageViews(),gbufferPass.getNormalImageViews(), gbufferPass.getAlbedoImageViews(), 
-							gbufferPass.getMaterialImageViews(), rayManager->getTLAS(), camManager->getBuffers());
+							gbufferPass.getMaterialImageViews(), rayManager->getTLAS(), camManager->getBuffers(),rayManager->getMaterialBuffer());
 		compositePass.init(vk.getDevice(), vk.getPhysicalDevice(), vk.getSwapExtent(), vk.getSwapFormat(), vk.getMAX_FRAMES_IN_FLIGHT(), vk.getSwapViews(),
-							lightPass.getHdrViews(), rayTracingPass.getOutputViews());
+			lightPass.getHdrViews(),
+			rayTracingPass.getOutputViews(),
+			gbufferPass.getEmissiveImageViews());
 	};
 	void vkRender::draw() {
 
@@ -72,15 +74,33 @@ namespace doro {
 			throw std::runtime_error("获取下一帧图片索引失败");
 		}
 		
+		const Camera& cam = scene->cameras.empty() ? Camera{} : scene->cameras.front();
+
+		// 更新相机管理器
+		static glm::vec3 t = {0.0f,0.0f,0.0f};
+		static bool is = true;
+		if (is) {
+			t.r += 0.1f;
+			if (t.r > 4)is = !is;
+		}
+		else {
+			t.r -= 0.1f;
+			if (t.r < -4)is = !is;
+		}
+		camManager->update(currFrame, vk.getSwapExtent(), cam.position+t, cam.target, cam.up,
+			cam.nearZ, cam.farZ, cam.fovY);
 
 		gbufferPass.updateCamera(currFrame,camManager->getView(currFrame), camManager->getProj(currFrame));
 		
 		// 光源数据（测试用，后续可抽象）
-		glm::vec4 m_lightDirection = glm::vec4(0.5f, 1.0f, 0.3f, 0.0f);
-		glm::vec4 m_lightColor = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f); // 白色光
+		glm::vec4 m_lightDirection = glm::vec4(0.5f, 1.0f, 0.5f, 0.0f);
+		glm::vec4 m_lightColor = glm::vec4(1.0f, 1.0f, 1.0f, 3.0f); // a=3.0 强度
 		lightPass.updateLightUBO(m_lightDirection, m_lightColor, camManager->getCameraPos(currFrame),currFrame);
 
-		depthPass.record(cmd, currFrame, gpuManager->getGPUMeshes(), camManager->getProj(currFrame)* camManager->getView(currFrame));
+		glm::mat4 model = glm::mat4(1.0f); // 单位模型矩阵
+		glm::mat4 mvp = camManager->getProj(currFrame) * camManager->getView(currFrame) * model;
+		
+		depthPass.record(cmd, currFrame, gpuManager->getGPUMeshes(), mvp);
 
 		gbufferPass.record(cmd, currFrame, gpuManager->getGPUMeshes(), camManager->getView(currFrame), camManager->getProj(currFrame));
 
@@ -109,14 +129,16 @@ namespace doro {
 
 		depthPass.resize(vk.getSwapExtent(), vk.getSwapViews());
 
-		gbufferPass.resize(vk.getSwapExtent(),depthPass.getDepthImageViews(),vk.getMAX_FRAMES_IN_FLIGHT());
+		gbufferPass.resize(vk.getSwapExtent(),depthPass.getDepthImageViews(),vk.getMAX_FRAMES_IN_FLIGHT(), vk.getMSAASamples());
 
 		lightPass.resize(vk.getSwapExtent(), vk.getMAX_FRAMES_IN_FLIGHT(), gbufferPass.getPositionImageViews(),
 			gbufferPass.getNormalImageViews(), gbufferPass.getAlbedoImageViews(), gbufferPass.getMaterialImageViews());
 
 		rayTracingPass.resize(vk.getSwapExtent(), gbufferPass.getPositionImageViews(), gbufferPass.getNormalImageViews(), gbufferPass.getAlbedoImageViews(),
-			gbufferPass.getMaterialImageViews(), rayManager->getTLAS(), camManager->getBuffers());
+			gbufferPass.getMaterialImageViews(), rayManager->getTLAS(), camManager->getBuffers(),rayManager->getMaterialBuffer());
 
-		compositePass.resize(vk.getSwapExtent(), vk.getSwapViews(), lightPass.getHdrViews(), rayTracingPass.getOutputViews());
+		compositePass.resize(vk.getSwapExtent(), vk.getSwapViews(), lightPass.getHdrViews(),
+			rayTracingPass.getOutputViews(),
+			gbufferPass.getEmissiveImageViews());
 	};
 }
