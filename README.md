@@ -49,6 +49,7 @@
 ### 环境要求
 *   Windows 10/11
 *   Visual Studio 2022
+*   SDL2
 *   [Vulkan SDK 1.4.xxx](https://vulkan.lunarg.com/)
 *   支持光线追踪的NVIDIA RTX或AMD RX 系列显卡
 
